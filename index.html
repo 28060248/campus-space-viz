@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园空间使用可视化 · 教室与图书馆人数监测</title>
+<style>
+:root{
+  --paper:#F5F2E9; --card:#FFFCF4; --ink:#26261F; --muted:#6E6A5D;
+  --line:#D6CFBC; --line-2:#E8E2D3;
+  --green:#2F5D4C; --clay:#B1603A; --slate:#58707B; --gold:#B99135;
+  --sans:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  --serif:"Songti SC","SimSun","STSong",serif;
+  --mono:"Consolas","Menlo",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper);
+  background-image:repeating-linear-gradient(0deg,transparent 0 27px,rgba(120,110,86,.045) 27px 28px);
+  color:var(--ink); font-family:var(--sans); font-size:13px; line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1360px;margin:0 auto;padding:26px 24px 54px}
+
+/* 页眉 */
+.masthead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;
+  border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:16px}
+.masthead h1{font-family:var(--serif);font-size:31px;line-height:1.15;margin:0 0 5px;letter-spacing:2px;font-weight:700}
+.masthead .sub{color:var(--muted);font-size:12.5px;letter-spacing:.5px}
+.masthead .sub b{color:var(--green);font-weight:600}
+.stamp{transform:rotate(-5deg);border:2px solid var(--clay);color:var(--clay);
+  padding:7px 11px;font-family:var(--serif);font-size:13px;line-height:1.35;text-align:center;
+  letter-spacing:2px;flex:none;opacity:.88}
+.stamp small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:0;opacity:.85}
+
+/* 控制条 */
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;
+  background:var(--card);border:1px solid var(--line);padding:10px 14px;margin-bottom:14px}
+.ctl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.ctl label{white-space:nowrap}
+.ctl strong{font-family:var(--mono);font-size:14px;color:var(--ink);min-width:96px;display:inline-block}
+input[type=range]{width:210px;accent-color:var(--green);cursor:pointer}
+select{font-family:var(--sans);font-size:12px;padding:4px 7px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);border-radius:0}
+.btn{font-family:var(--sans);font-size:12px;padding:5px 11px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer;border-radius:0;white-space:nowrap}
+.btn:hover{border-color:var(--green);color:var(--green)}
+.btn.on{background:var(--green);border-color:var(--green);color:#fff}
+.spacer{flex:1}
+.notice{font-size:12px;color:var(--green);padding:0 4px}
+
+/* 卡片 */
+.card{background:var(--card);border:1px solid var(--line);padding:14px 16px 16px;position:relative}
+.card::before{content:"";position:absolute;left:-1px;top:-1px;width:22px;height:3px;background:var(--green)}
+.card h2{font-family:var(--serif);font-size:16px;margin:0 0 2px;letter-spacing:1px;font-weight:700}
+.card .cap{font-size:11.5px;color:var(--muted);margin:0 0 12px}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;color:var(--muted);
+  border:1px solid var(--line);padding:1px 5px;margin-left:8px;vertical-align:middle;letter-spacing:0}
+
+/* KPI */
+.kpi{display:grid;grid-template-columns:1.14fr .88fr 1.06fr .92fr;gap:12px;margin-bottom:12px}
+.kpi .card{padding:14px 16px 15px}
+.kpi .lab{font-size:12px;color:var(--muted);letter-spacing:.5px}
+.kpi .val{font-family:var(--serif);font-size:37px;line-height:1.1;margin:6px 0 2px;font-weight:700}
+.kpi .val em{font-family:var(--sans);font-size:13px;font-style:normal;color:var(--muted);margin-left:5px;font-weight:400}
+.kpi .foot{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line-2);padding-top:7px;margin-top:8px}
+.kpi .g{color:var(--green)} .kpi .c{color:var(--clay)} .kpi .s{color:var(--slate)}
+
+.grid{display:grid;gap:12px;margin-bottom:12px}
+.g-a{grid-template-columns:1.58fr 1fr}
+.g-b{grid-template-columns:1fr 1.34fr}
+.g-c{grid-template-columns:1fr}
+
+/* 图例 */
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:11.5px;color:var(--muted);margin:0 0 6px}
+.legend i{display:inline-block;width:13px;height:3px;vertical-align:middle;margin-right:5px}
+.legend .dot{width:8px;height:8px;border-radius:50%}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--sans);fill:var(--muted);font-size:10.5px}
+svg .axis{stroke:var(--line);stroke-width:1}
+svg .gridline{stroke:var(--line-2);stroke-width:1;stroke-dasharray:2 4}
+svg .now{stroke:var(--clay);stroke-width:1.2;stroke-dasharray:4 4}
+
+/* 状态分布 */
+.stack{display:flex;height:26px;border:1px solid var(--line);background:#fff;margin:6px 0 14px;overflow:hidden}
+.stack div{height:100%;transition:width .25s}
+.states{display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}
+.states .row{display:flex;align-items:center;gap:8px;font-size:12px}
+.states .sw{width:10px;height:10px;flex:none}
+.states .n{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--ink)}
+.states .p{font-family:var(--mono);font-size:11px;color:var(--muted);width:42px;text-align:right}
+.mini-note{font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line-2);padding-top:9px;margin-top:12px}
+
+/* 热力图 */
+.heat-scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:11.5px}
+th,td{border:1px solid var(--line-2);padding:4px 6px;text-align:center;white-space:nowrap}
+th{background:#F0ECDD;color:var(--muted);font-weight:600;font-size:10.5px}
+td.name{text-align:left;font-family:var(--mono);font-size:11px;background:#FBF8EF;position:sticky;left:0;z-index:1}
+td.grp{text-align:left;background:#E7E1CF;color:var(--ink);font-weight:600;font-size:11px;
+  text-align:left;padding-left:8px;letter-spacing:1px}
+.heat td.cell{font-family:var(--mono);font-size:10px;padding:4px 2px;cursor:default;min-width:36px}
+.heat-legend{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.heat-legend .sw{width:22px;height:11px;border:1px solid var(--line);flex:none}
+.heat-legend span:not(.sw){white-space:nowrap}
+
+/* 条形排行 */
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar-row{display:grid;grid-template-columns:58px 1fr 92px;gap:9px;align-items:center;font-size:11.5px}
+.bar-row .nm{font-family:var(--mono);color:var(--ink)}
+.bar-track{background:#F0ECDD;height:11px;position:relative}
+.bar-fill{height:100%;background:var(--green);transition:width .25s}
+.bar-row .num{text-align:right;font-family:var(--mono);color:var(--muted)}
+.bar-row .num b{color:var(--ink);font-size:12px}
+
+/* 明细表 */
+.data-table th{cursor:pointer;user-select:none}
+.data-table th:hover{color:var(--green)}
+.data-table td{font-size:11.5px}
+.data-table td.l{text-align:left}
+.data-table tr:nth-child(even) td{background:#FBF9F1}
+.state-pill{display:inline-flex;align-items:center;gap:5px}
+.state-pill i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.ratio-mini{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.ratio-mini .t{width:52px;height:6px;background:#F0ECDD}
+.ratio-mini .t i{display:block;height:100%;background:var(--green)}
+.ratio-mini span{font-family:var(--mono);width:44px;text-align:right}
+
+/* 校园空间导览图 */
+.map-head{display:flex;flex-wrap:wrap;gap:9px 12px;align-items:center;margin-bottom:11px}
+.map-crumb{font-family:var(--serif);font-size:15px;letter-spacing:1px;font-weight:700}
+.map-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.map-tab{font-family:var(--mono);font-size:12px;padding:4px 11px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer}
+.map-tab.on{background:var(--green);border-color:var(--green);color:#fff}
+.map-stat{font-size:11.5px;color:var(--muted)}
+.map-stat b{font-family:var(--mono);font-size:14px;color:var(--clay)}
+.map-layout{display:grid;grid-template-columns:1fr 270px;gap:13px}
+.map-canvas{background:#FBF8EF;border:1px solid var(--line);padding:5px;min-height:200px}
+.map-panel{border:1px solid var(--line);background:#FFFDF7;padding:12px 13px;font-size:12px}
+.rt-head{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:7px}
+.rt-live{font-family:var(--serif);font-size:14px;font-weight:700;letter-spacing:1px}
+.rt-live i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2F5D4C;
+  margin-right:6px;vertical-align:middle;box-shadow:0 0 0 3px rgba(47,93,76,.14);
+  animation:rtPulse 1.8s ease-in-out infinite}
+@keyframes rtPulse{0%,100%{opacity:1}50%{opacity:.42}}
+.rt-time{font-family:var(--mono);font-size:11.5px;color:var(--clay);white-space:nowrap}
+.rt-meta{font-size:10.5px;color:var(--muted);line-height:1.65;margin-bottom:9px}
+.rt-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px}
+.rt-cell{border:1px solid var(--line-2);background:#FBF8EF;padding:6px 8px}
+.rt-cell span{display:block;font-size:10px;color:var(--muted);margin-bottom:2px}
+.rt-cell b{font-family:var(--mono);font-size:14px;color:var(--ink);font-weight:700}
+.rt-cell.warn b{color:var(--clay)}
+.rt-div{font-size:10.5px;color:var(--muted);letter-spacing:1px;border-top:1px dashed var(--line);
+  padding-top:8px;margin:10px 0 6px}
+.map-panel h3{font-family:var(--serif);font-size:15px;margin:0 0 4px;letter-spacing:1px}
+.map-panel .hint{font-size:11.5px;color:var(--muted);line-height:1.75;margin:0 0 10px}
+.panel-item{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line-2);
+  padding:6px 0;font-size:12px}
+.panel-item b{font-family:var(--mono)}
+.panel-tag{display:inline-block;font-size:10.5px;padding:1px 6px;border:1px solid;margin-top:8px}
+.map-legend{display:flex;flex-wrap:wrap;gap:8px 15px;font-size:11px;color:var(--muted);margin-top:11px;
+  border-top:1px dashed var(--line);padding-top:10px}
+.map-legend i{display:inline-block;width:14px;height:10px;border:1px solid;vertical-align:middle;margin-right:5px}
+.bldg,.room,.iso-room,.iso-slab,.iso-layer{cursor:pointer}
+.bldg:hover .bldg-body{stroke:#2F5D4C;stroke-width:3}
+.room:hover .room-body{stroke:#2F5D4C;stroke-width:3}
+.iso-room:hover .iso-top,.iso-slab:hover .iso-top{stroke:#2F5D4C;stroke-width:2.6}
+.iso-room.sel .iso-top{stroke:#B1603A;stroke-width:3}
+.iso-layer{transition:opacity .25s ease}
+.iso-layer.dim{opacity:.3}
+.map-mode{font-size:11px;color:var(--muted);font-style:italic}
+@media (max-width:1000px){.map-layout{grid-template-columns:1fr}}
+@media print{.map-card{break-inside:avoid}.map-head .btn,.map-tabs{display:none!important}}
+
+/* 活动保障 */
+.event-sum{display:flex;flex-wrap:wrap;gap:10px 14px;background:#F0ECDD;border:1px solid var(--line);
+  padding:9px 12px;margin-bottom:12px;font-size:12px;align-items:center}
+.event-sum b{font-family:var(--mono);font-size:15px;color:var(--clay)}
+.event-sum .sep{color:var(--line)}
+.event-tools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}
+.event-tools .note{font-size:11.5px;color:var(--muted)}
+textarea{width:100%;font-family:var(--mono);font-size:11.5px;line-height:1.7;padding:8px 10px;
+  border:1px solid var(--line);background:#FFFDF7;color:var(--ink);border-radius:0;resize:vertical}
+textarea[readonly]{background:#F5F2E9}
+#eventEditor{margin-top:11px;border-top:1px dashed var(--line);padding-top:11px}
+#eventEditor .row{display:flex;gap:8px;margin:8px 0}
+.lv{display:inline-block;padding:1px 7px;font-size:11px;border:1px solid;white-space:nowrap}
+.lv.heavy{color:#9B4A28;border-color:#B1603A;background:#F6E4D9}
+.lv.light{color:#8A6A1F;border-color:#C7A94A;background:#F7EED4}
+.lv.clear{color:#2F5D4C;border-color:#7BA68C;background:#E4EFE5}
+.lv.missing{color:#6E6A5D;border-color:var(--line);background:#F0ECDD}
+.ev-now{font-size:10.5px;color:var(--clay);margin-left:5px}
+.ev-sug{font-size:11px;color:var(--muted);text-align:left;line-height:1.7;min-width:190px}
+.ev-name{text-align:left}
+@media print{#eventEditor,.event-tools,.notice,#noticeText{display:none!important}}
+
+/* 下方数据分区与导航 */
+html{scroll-behavior:smooth}
+.sec-nav{display:flex;flex-wrap:wrap;align-items:center;gap:9px 15px;
+  background:var(--card);border:1px solid var(--line);border-left:3px solid var(--green);
+  padding:9px 14px;margin:0 0 18px;font-size:12px}
+.sec-nav .lab{font-family:var(--serif);font-size:14px;font-weight:700;letter-spacing:1px;
+  color:var(--green);padding-right:13px;border-right:1px solid var(--line)}
+.sec-nav a{color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--line);padding-bottom:1px}
+.sec-nav a:hover{color:var(--green);border-bottom-color:var(--green)}
+.sec-nav .tip{font-size:11px;color:var(--muted);font-style:italic}
+.sec{margin-bottom:20px;scroll-margin-top:14px}
+.sec-head{display:flex;align-items:baseline;gap:11px;border-bottom:1px solid var(--ink);
+  padding-bottom:7px;margin:0 0 12px}
+.sec-head .no{font-family:var(--serif);font-size:13px;color:#fff;background:var(--green);
+  padding:2px 9px;letter-spacing:2px;flex:none}
+.sec-head.alt .no{background:var(--clay)}
+.sec-head h2{font-family:var(--serif);font-size:18px;letter-spacing:2px;margin:0;font-weight:700}
+.sec-head .desc{font-size:11.5px;color:var(--muted);margin-left:auto;text-align:right}
+.sec-body>.card{margin-bottom:12px}
+.sec-body>.card:last-child,.sec-body>.grid:last-child{margin-bottom:0}
+.fold{border:1px solid var(--line);background:var(--card);padding:0;margin-top:12px}
+.sec-body>.fold:first-child{margin-top:0}
+.fold>summary{cursor:pointer;font-family:var(--serif);font-size:14px;letter-spacing:1px;
+  font-weight:700;padding:11px 16px;list-style:none;display:flex;align-items:center;gap:9px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"＋";font-family:var(--mono);color:var(--green);font-size:14px;flex:none}
+.fold[open]>summary::before{content:"－"}
+.fold>summary .sm{font-family:var(--sans);font-size:11px;color:var(--muted);
+  font-weight:400;letter-spacing:0;margin-left:auto}
+.fold-in{padding:0 16px 15px;border-top:1px dashed var(--line)}
+.fold-in .cap{font-size:11.5px;color:var(--muted);margin:11px 0 10px}
+@media (max-width:1000px){.sec-head .desc{display:none}.sec-nav .tip{display:none}}
+
+/* 说明 */
+details{border:1px solid var(--line);background:var(--card);padding:11px 16px;margin-top:12px}
+summary{cursor:pointer;font-family:var(--serif);font-size:14px;letter-spacing:1px;font-weight:700}
+details ul{margin:10px 0 2px;padding-left:20px;color:var(--muted);font-size:12px;line-height:1.9}
+details b{color:var(--ink)}
+.footer{text-align:right;color:var(--muted);font-size:11px;margin-top:14px;letter-spacing:.5px}
+
+@media (max-width:1000px){
+  .kpi{grid-template-columns:1fr 1fr}
+  .g-a,.g-b{grid-template-columns:1fr}
+  .masthead h1{font-size:25px}
+}
+@media print{
+  body{background:#fff;background-image:none}
+  .controls,.btn,.stamp,.sec-nav{display:none!important}
+  .card,details{break-inside:avoid;border-color:#bbb}
+  .wrap{max-width:none;padding:0}
+  .kpi .val{font-size:29px}
+  .sec{margin-bottom:12px}
+  details:not([open])>*:not(summary){display:block!important}
+  .fold>summary::before{content:""}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <h1>校园空间使用可视化</h1>
+      <div class="sub">教室 · 图书馆在室人数 与 <b>教室使用程度</b> 监测　|　<span id="metaLine">演示数据</span></div>
+    </div>
+    <div class="stamp">空间监测<small id="stampDate">2026.12.02</small></div>
+  </div>
+
+  <div class="controls">
+    <div class="ctl">
+      <label>时段</label>
+      <input type="range" id="slotRange" min="0" max="13" value="6" step="1">
+      <strong id="slotLabel">14:00–15:00</strong>
+    </div>
+    <div class="ctl"><label>场景</label>
+      <select id="sceneSel">
+        <option value="teaching">教学日</option>
+        <option value="holiday">节假日（活动日）</option>
+        <option value="custom" id="customOpt" disabled>自定义导入数据</option>
+      </select>
+    </div>
+    <div class="ctl"><label>楼宇</label>
+      <select id="buildingSel"><option value="全部">全部教学楼</option></select>
+    </div>
+    <button class="btn" id="playBtn">自动轮播</button>
+    <span class="spacer"></span>
+    <button class="btn" id="importBtn">导入 CSV</button>
+    <button class="btn" id="exportBtn">导出当前数据</button>
+    <button class="btn" id="printBtn">打印 / 存 PDF</button>
+    <input type="file" id="fileInput" accept=".csv,text/csv" style="display:none">
+    <span class="notice" id="notice"></span>
+  </div>
+
+  <div class="kpi">
+    <div class="card">
+      <div class="lab">图书馆在馆人数</div>
+      <div class="val s" id="kpiLib">—</div>
+      <div class="foot" id="kpiLibFoot">—</div>
+    </div>
+    <div class="card">
+      <div class="lab">教学区在室人数</div>
+      <div class="val g" id="kpiRoom">—</div>
+      <div class="foot" id="kpiRoomFoot">—</div>
+    </div>
+    <div class="card">
+      <div class="lab">自习可用教室使用率</div>
+      <div class="val c" id="kpiRatio">—</div>
+      <div class="foot" id="kpiRatioFoot">—</div>
+    </div>
+    <div class="card">
+      <div class="lab">空闲教室</div>
+      <div class="val" id="kpiFree">—</div>
+      <div class="foot" id="kpiFreeFoot">—</div>
+    </div>
+  </div>
+
+  <div class="card map-card" style="margin-bottom:12px">
+    <h2>校园空间导览<span class="tag">00 / 立体图形视图</span></h2>
+    <p class="cap">左侧立体楼栋一眼分出教学楼与图书馆、点进去分层看剩余空间；右侧实时信息随时段自动刷新</p>
+    <div class="map-head">
+      <button class="btn" id="mapBackBtn" style="display:none">← 返回校园总览</button>
+      <span class="map-crumb" id="mapCrumb">校园总览</span>
+      <div class="map-tabs" id="floorTabs"></div>
+      <button class="btn" id="mapModeBtn" style="display:none">切换俯视平面</button>
+      <span class="spacer"></span>
+      <span class="map-stat" id="mapStat"></span>
+    </div>
+    <div class="map-layout">
+      <div class="map-canvas" id="mapSvg"></div>
+      <div class="map-panel" id="mapPanel"></div>
+    </div>
+    <div class="map-legend" id="mapLegend"></div>
+  </div>
+
+  <div class="sec-nav">
+    <span class="lab">下方数据</span>
+    <a href="#sec-a">甲 · 当前概况</a>
+    <a href="#sec-b">乙 · 使用程度</a>
+    <a href="#sec-c">丙 · 活动保障</a>
+    <a href="#sec-d">丁 · 明细与口径</a>
+    <span class="spacer"></span>
+    <span class="tip">上方 3D 导览与右侧实时信息为主视图，以下为支撑数据</span>
+  </div>
+
+  <section class="sec" id="sec-a">
+    <div class="sec-head">
+      <span class="no">甲</span><h2>当前时段概况</h2>
+      <span class="desc">全天走势 · 这一时刻的教室状态</span>
+    </div>
+    <div class="sec-body">
+      <div class="grid g-a">
+        <div class="card">
+          <h2>全天人流趋势<span class="tag">01 / 按小时</span></h2>
+          <p class="cap">教学区与图书馆在室人数逐时变化；竖线标出当前所选时段</p>
+          <div class="legend">
+            <span><i style="background:#2F5D4C"></i>教学区在室人数</span>
+            <span><i style="background:#58707B"></i>图书馆在馆人数</span>
+            <span><i style="background:#B1603A"></i>当前时段</span>
+          </div>
+          <div id="trendChart"></div>
+        </div>
+        <div class="card">
+          <h2>教室状态构成<span class="tag">02 / 当前时段</span></h2>
+          <p class="cap">按使用率把当前时段教室分为五档，活动预留教室单列</p>
+          <div class="stack" id="stateStack"></div>
+          <div class="states" id="stateList"></div>
+          <div class="mini-note" id="stateNote">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-b">
+    <div class="sec-head">
+      <span class="no">乙</span><h2>教室使用程度</h2>
+      <span class="desc">逐时段热力 · 自习可用排行 · 图书馆分区</span>
+    </div>
+    <div class="sec-body">
+      <div class="card">
+        <h2>教室使用程度热力图<span class="tag">03 / 教室 × 时段</span></h2>
+        <p class="cap">格内数字为该时段在室人数，颜色深浅表示使用率（在室人数 ÷ 座位容量）</p>
+        <div class="heat-scroll"><table class="heat" id="heatTable"></table></div>
+        <div class="heat-legend" id="heatLegend"></div>
+      </div>
+      <div class="grid g-b">
+        <div class="card">
+          <h2>自习可用教室排行<span class="tag">04 / 当前时段</span></h2>
+          <p class="cap">按当前时段使用率由高到低排列，活动预留教室已排除</p>
+          <div class="bars" id="rankBars"></div>
+          <div class="mini-note" id="rankNote"></div>
+        </div>
+        <div class="card">
+          <h2>图书馆分区人数<span class="tag">05 / 当前时段</span></h2>
+          <p class="cap">各阅览区当前在馆人数与座位占用</p>
+          <div class="bars" id="libBars"></div>
+          <div class="mini-note" id="libNote">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-c">
+    <div class="sec-head alt">
+      <span class="no">丙</span><h2>节假日活动教室保障</h2>
+      <span class="desc">核心用途 · 活动优先占用与自习疏导</span>
+    </div>
+    <div class="sec-body">
+      <div class="card" id="eventCard">
+        <h2>冲突与疏导一览<span class="tag">06 / 活动排期</span></h2>
+        <p class="cap" id="eventCap">活动占用优先于自习：预留时段内教室归活动使用，在室自习者需清退，下表给出冲突与可转移教室</p>
+        <div class="event-sum" id="eventSummary"></div>
+        <div class="heat-scroll">
+          <table class="data-table" id="eventTable">
+            <thead><tr>
+              <th>活动</th><th>教室</th><th>预留时段</th><th>主办</th>
+              <th>自习占用</th><th>冲突等级</th><th>建议转移教室</th>
+            </tr></thead>
+            <tbody id="eventBody"></tbody>
+          </table>
+        </div>
+        <div class="event-tools">
+          <button class="btn" id="editEventBtn">编辑活动排期</button>
+          <button class="btn" id="copyNoticeBtn">生成疏导通知</button>
+          <span class="note" id="eventNote">排期可在此编辑；热力图中赭色描边格为活动预留时段</span>
+        </div>
+        <div id="eventEditor" style="display:none">
+          <textarea id="eventText" rows="6"></textarea>
+          <div class="row">
+            <button class="btn" id="applyEventBtn">应用排期</button>
+            <button class="btn" id="resetEventBtn">恢复默认</button>
+          </div>
+          <p class="mini-note">每行一场，格式：活动名称 | 教室编号 | 开始时段 | 结束时段 | 主办方　（时段如 14:00，结束可写 22:00）</p>
+        </div>
+        <textarea id="noticeText" rows="5" readonly style="display:none;margin-top:11px"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" id="sec-d">
+    <div class="sec-head">
+      <span class="no">丁</span><h2>明细与口径</h2>
+      <span class="desc">需要逐间核对或写进报告时再展开</span>
+    </div>
+    <div class="sec-body">
+      <details class="fold">
+        <summary>教室明细 · 逐间核对<span class="tag">07 / 可排序</span><span class="sm">默认收起</span></summary>
+        <div class="fold-in">
+          <p class="cap">点击表头可按该列排序；数据随上方时段与楼宇筛选联动</p>
+          <div class="heat-scroll">
+            <table class="data-table" id="dataTable">
+              <thead><tr>
+                <th data-k="id">教室</th><th data-k="building">所属楼宇</th>
+                <th data-k="capacity">容量</th><th data-k="count">当前人数</th>
+                <th data-k="ratio">使用率</th><th data-k="state">状态</th><th>活动安排</th>
+              </tr></thead>
+              <tbody id="dataBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+      <details class="fold">
+        <summary>数据口径与替换说明<span class="sm">默认收起 · 打印时自动展开</span></summary>
+        <div class="fold-in">
+          <ul>
+            <li><b>时段口径：</b>08:00–22:00 共 14 个一小时区间，数值为该区间内的平均在室人数。</li>
+            <li><b>教室使用率：</b>在室人数 ÷ 该教室座位容量；全楼平均使用率 = 教学区在室总人数 ÷ 总容量。</li>
+            <li><b>教室状态：</b>0 人＝空闲；使用率 &lt;35%＝低利用；35%–75%＝正常使用；&gt;75%＝高负荷；进入活动预留时段的教室单独归为「活动预留（优先）」。</li>
+            <li><b>图书馆在馆人数：</b>四个阅览区人数之和；分区条按区域座位容量计算占用。</li>
+            <li><b>当前为演示数据</b>，默认打开「节假日（活动日）」＝2026-12-05 周六、自习者分散；「教学日」＝2026-12-02 周三、第 14 教学周，模拟课表人流。两者均非实测值，可切换对照。</li>
+            <li><b>换成真实数据：</b>点「导出当前数据」得到 CSV，按列填入实测人数后点「导入 CSV」即可全量替换；CSV 列格式为 类型 / 编号 / 名称 / 所属 / 容量 / 各时段人数，时段列可增减，导入后图表自动适配。 UTF-8 与 GBK 编码均可识别。</li>
+            <li><b>节假日场景：</b>切换「节假日（活动日）」后，人流改为无排课、自习者分散在各教室的分布，用来复现活动教室被占用的情形。</li>
+            <li><b>优先级规则（核心）：</b>活动预约优先于自习使用。教室一旦进入活动预留时段，即视为已分配给活动；此时段内所有在室人数一律认定为待清退的自习占用，该教室不再计入自习可用容量、不参与自习教室排行与转移推荐。</li>
+            <li><b>立体校园导览图：</b>总览是等轴测 3D 楼群，教学楼画成成排窗格的方楼、图书馆画成带柱廊与台阶的大楼，一眼可分；楼体按剩余座位着色，顶面写楼名与剩余座位。点楼进入「立体分层」视图，楼层像抽屉一样上下拉开，每层楼板上摆着房间立体块，颜色即空位多少；点楼层按钮聚焦某层，点房间看容量与剩余座位，也可切换「俯视平面」看精确读数。楼层由编号推导（A101→1F、A201→2F、L3→3F）。斜纹为活动优先预留，灰色虚线为楼梯等服务空间。示意图非实测比例、非真实楼高。</li>
+            <li><b>右侧实时信息：</b>显示当前时段、数据来源与场景、轮播状态，以及图书馆在馆、教学区在室、自习可用余座、空闲教室、活动优先锁定、待清退自习者六项指标；随时段轮播、场景切换、活动排期改动实时刷新，面板下方再接当前视图的明细。</li>
+            <li><b>照自己学校重建：</b>楼栋名称与立体位置集中在脚本顶部 <code>CAMPUS_LAYOUT</code>（match 填楼名片段，ox/oy 定位置、W/D 定体量），楼层推导规则在 <code>floorOf</code>；换真实校舍时改这两处，再按「导出当前数据」的 CSV 格式填入实测人数导入即可。</li>
+            <li><b>活动冲突判定：</b>0 人＝已清场，1–10 人＝轻微占用，&gt;10 人＝需清场。热力图中赭色描边格即活动优先预留时段；「自习可用教室使用率」按剔除活动教室后的容量计算。</li>
+            <li><b>疏导建议：</b>在同一时段筛选使用率低于 50%、剩余座位 ≥15 的教室，优先同楼宇、再按剩余座位排序，取前三间。</li>
+            <li><b>下方数据分区：</b>甲 当前概况（01–02）、乙 使用程度（03–05）、丙 活动保障（06）、丁 明细与口径（07）；顶部导航条可直接跳转，两项长内容默认收起以免首屏拥挤。</li>
+            <li><b>放进汇报材料：</b>点「打印 / 存 PDF」，打印样式已去掉控件、自动展开折叠内容，并避免卡片跨页断裂。</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <div class="footer">校园空间使用监测 · 单文件本地运行，无外部依赖 · <span id="footStamp"></span></div>
+</div>
+
+<script id="core">
+/* ===== 数据层：纯计算，不依赖页面元素，可单独校验 ===== */
+window.CampusViz = (function(){
+  "use strict";
+  var SLOTS = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00",
+               "15:00","16:00","17:00","18:00","19:00","20:00","21:00"];
+  var ROOM_DEFS = [
+    ["A101","明德楼",48],["A102","明德楼",60],["A201","明德楼",80],["A202","明德楼",45],
+    ["B101","致远楼",120],["B102","致远楼",96],["B201","致远楼",60],["B202","致远楼",60],
+    ["C101","博学楼",72],["C102","博学楼",40],["C201","博学楼",100],["C202","博学楼",56]
+  ];
+  var ZONE_DEFS = [
+    ["L1","一层报刊阅览","图书馆",90],["L2","二层自习区","图书馆",220],
+    ["L3","三层专业阅览","图书馆",140],["L4","电子阅览与研讨","图书馆",80]
+  ];
+  var SESSIONS = [0,2,6,8,11];
+  var LIB_CURVE = [0.16,0.34,0.58,0.68,0.52,0.44,0.70,0.84,0.86,0.68,0.56,0.78,0.90,0.42];
+
+  function rnd(s){ var x = Math.sin(s*12.9898+78.233)*43758.5453; return x-Math.floor(x); }
+
+  function buildDemo(){
+    var rooms = ROOM_DEFS.map(function(d,k){
+      var flow = SLOTS.map(function(_,i){
+        var v = 0;
+        SESSIONS.forEach(function(s,si){
+          if(rnd(k*9+si*5+1) > 0.40 && (i===s || i===s+1)){
+            v = Math.max(v, d[2]*(0.58+0.38*rnd(k*13+si*7+3)));
+          }
+        });
+        if(v === 0){
+          if(rnd(k*17+i*3+11) < 0.30) return 0;
+          var evening = (i>=10 && i<=12) ? 1.5 : 1;
+          v = d[2]*(0.04+0.20*rnd(k*19+i*5+7))*evening;
+        }
+        return Math.min(d[2], Math.round(v));
+      });
+      return {id:d[0],name:d[0],building:d[1],capacity:d[2],flow:flow};
+    });
+    var zones = ZONE_DEFS.map(function(d,k){
+      return {id:d[0],name:d[1],building:d[2],capacity:d[3],
+        flow:SLOTS.map(function(_,i){
+          return Math.min(d[3],Math.round(d[3]*LIB_CURVE[i]*(0.72+0.26*rnd(k*23+i*7+5))));
+        })};
+    });
+    return {meta:{date:"2026-12-02",weekday:"周三",week:"第 14 教学周",demo:true},
+            slots:SLOTS.slice(),rooms:rooms,zones:zones};
+  }
+
+  function stateOf(count,cap){
+    if(count<=0) return {key:"free",label:"空闲"};
+    var r = count/cap;
+    if(r<0.35) return {key:"low",label:"低利用"};
+    if(r<0.75) return {key:"normal",label:"正常使用"};
+    return {key:"high",label:"高负荷"};
+  }
+
+  function totalsBySlot(data){
+    var n=data.slots.length, room=[], lib=[];
+    for(var i=0;i<n;i++){
+      var a=0,b=0;
+      data.rooms.forEach(function(r){a+=(r.flow[i]||0);});
+      data.zones.forEach(function(z){b+=(z.flow[i]||0);});
+      room.push(a); lib.push(b);
+    }
+    return {room:room,lib:lib};
+  }
+
+  /* events 可选。传入后按「活动占用优先」口径：活动预留教室锁定给活动，
+     其人数视为待清退的自习占用，不计入自习可用容量与自习教室统计。 */
+  function snapshot(data,i,events){
+    var evs=events||[];
+    function reservedAt(id){
+      var hit=null;
+      evs.forEach(function(e){if(e.roomId===id&&i>=e.start&&i<e.end)hit=e;});
+      return hit;
+    }
+    var rooms=data.rooms.map(function(r){
+      var c=Math.max(0,r.flow[i]||0);
+      var ev=reservedAt(r.id);
+      return {id:r.id,name:r.name,building:r.building,capacity:r.capacity,
+              count:c,ratio:c/r.capacity,
+              state:ev?{key:"reserved",label:"活动预留"}:stateOf(c,r.capacity),
+              reserved:!!ev,event:ev||null};
+    });
+    var zones=data.zones.map(function(z){
+      var c=Math.max(0,z.flow[i]||0);
+      return {id:z.id,name:z.name,building:z.building,capacity:z.capacity,
+              count:c,ratio:c/z.capacity};
+    });
+    var roomTotal=0,capTotal=0,libTotal=0,zoneCap=0,
+        states={reserved:0,free:0,low:0,normal:0,high:0},
+        selfCap=0,selfTotal=0,reservedCount=0;
+    rooms.forEach(function(r){
+      roomTotal+=r.count;capTotal+=r.capacity;states[r.state.key]++;
+      if(r.reserved){reservedCount++;}
+      else{selfCap+=r.capacity;selfTotal+=r.count;}
+    });
+    zones.forEach(function(z){libTotal+=z.count;zoneCap+=z.capacity;});
+    return {rooms:rooms,zones:zones,roomTotal:roomTotal,libTotal:libTotal,
+            capTotal:capTotal,zoneCap:zoneCap,avgRatio:capTotal?roomTotal/capTotal:0,
+            selfRatio:selfCap?selfTotal/selfCap:0,selfCap:selfCap,selfTotal:selfTotal,
+            reservedCount:reservedCount,libRatio:zoneCap?libTotal/zoneCap:0,
+            states:states,total:rooms.length};
+  }
+
+  function esc(v){
+    var s=String(v);
+    return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }
+
+  function toCSV(data){
+    var head=["类型","编号","名称","所属","容量"].concat(data.slots);
+    var lines=[head.map(esc).join(",")];
+    data.rooms.forEach(function(r){
+      lines.push(["教室",r.id,r.name,r.building,r.capacity].concat(r.flow).map(esc).join(","));
+    });
+    data.zones.forEach(function(z){
+      lines.push(["阅览区",z.id,z.name,z.building,z.capacity].concat(z.flow).map(esc).join(","));
+    });
+    return lines.join("\r\n");
+  }
+
+  function parseCSV(text){
+    text=text.replace(/^\uFEFF/,"");
+    var rows=[],row=[],cur="",q=false;
+    for(var i=0;i<text.length;i++){
+      var c=text[i];
+      if(q){
+        if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
+        else cur+=c;
+      }else{
+        if(c==='"') q=true;
+        else if(c===","){row.push(cur);cur="";}
+        else if(c==="\n"){row.push(cur);rows.push(row);row=[];cur="";}
+        else if(c!=="\r") cur+=c;
+      }
+    }
+    if(cur!==""||row.length){row.push(cur);rows.push(row);}
+    return rows.filter(function(r){return r.some(function(v){return String(v).trim()!=="";});});
+  }
+
+  function fromCSV(text){
+    var rows=parseCSV(text);
+    if(rows.length<3) throw new Error("CSV 行数不足，至少需要表头 + 1 间教室 + 1 个阅览区");
+    var head=rows[0].map(function(s){return String(s).trim();});
+    var start=5;
+    var slots=head.slice(start).filter(function(s){return s!=="";});
+    if(slots.length<2) throw new Error("未识别到时段列，请检查表头（第 6 列起为各时段）");
+    var rooms=[],zones=[];
+    rows.slice(1).forEach(function(r){
+      var type=String(r[0]||"").trim();
+      var cap=Math.max(1,Number(r[4])||1);
+      var flow=slots.map(function(_,j){return Math.max(0,Math.round(Number(r[start+j])||0));});
+      var item={id:String(r[1]||"").trim()||("R"+(rooms.length+zones.length+1)),
+                name:String(r[2]||"").trim()||String(r[1]||"").trim(),
+                building:String(r[3]||"").trim()||"未分组",
+                capacity:cap,flow:flow};
+      if(type.indexOf("教室")>=0) rooms.push(item); else zones.push(item);
+    });
+    if(!rooms.length||!zones.length) throw new Error("需同时包含「教室」与「阅览区」两类数据");
+    return {meta:{date:"导入数据",weekday:"",week:"",demo:false},
+            slots:slots,rooms:rooms,zones:zones};
+  }
+
+  /* ===== 节假日活动保障：场景数据 / 排期 / 冲突判定 / 疏导 ===== */
+  var EVENTS_DEMO = [
+    {name:"社团文化节 · 主会场",org:"校团委",roomId:"B101",start:6,end:9},
+    {name:"考研经验分享会",org:"图书馆",roomId:"A201",start:2,end:4},
+    {name:"迎新晚会彩排",org:"学生会",roomId:"C201",start:11,end:13},
+    {name:"非遗手作工作坊",org:"社团联合会",roomId:"C102",start:8,end:10}
+  ];
+
+  function slotIndex(slots,s){
+    var i=slots.indexOf(s);
+    if(i>=0) return i;
+    if(s==="22:00") return slots.length;
+    return -1;
+  }
+
+  function formatEvents(events,slots){
+    return events.map(function(e){
+      return [e.name,e.roomId,slots[e.start]||"08:00",
+              (e.end<slots.length?slots[e.end]:"22:00"),e.org||""].join(" | ");
+    }).join("\n");
+  }
+
+  function parseEvents(text,slots){
+    var lines=String(text).split(/\r?\n/).map(function(s){return s.trim();})
+      .filter(function(s){return s&&s.charAt(0)!=="#";});
+    var out=[];
+    lines.forEach(function(line,idx){
+      var p=line.split("|").map(function(s){return s.trim();});
+      if(p.length<4) throw new Error("第 "+(idx+1)+" 行不足 4 列");
+      var s=slotIndex(slots,p[2]),e=slotIndex(slots,p[3]);
+      if(s<0||e<0||e<=s) throw new Error("第 "+(idx+1)+" 行时段无效，请写作 14:00 | 17:00");
+      out.push({name:p[0],roomId:p[1],start:s,end:e,org:p[4]||""});
+    });
+    if(!out.length) throw new Error("排期为空");
+    return out;
+  }
+
+  function buildHoliday(){
+    var rooms=ROOM_DEFS.map(function(d,k){
+      var flow=SLOTS.map(function(_,i){
+        if(rnd(k*31+i*3+5)<0.20) return 0;
+        var noon=(i>=6&&i<=9)?1.15:1;
+        var eve=(i>=11&&i<=12)?1.3:1;
+        return Math.min(d[2],Math.round(d[2]*(0.05+0.24*rnd(k*29+i*7+13))*noon*eve));
+      });
+      return {id:d[0],name:d[0],building:d[1],capacity:d[2],flow:flow};
+    });
+    /* 活动教室预留时段内的自习者：两间需清场、一间轻微占用、一间已清场，便于对照冲突分级 */
+    var SEED=[
+      [4,6,[18,21,16]],   /* B101 社团文化节主会场：大教室被零散自习者占用 */
+      [2,2,[8,6,0]],      /* A201 考研分享会：少量自习者 */
+      [10,11,[30,26,12]], /* C201 晚会彩排：占用最多 */
+      [9,8,[0,0,0]]       /* C102 手作工作坊：已提前清场 */
+    ];
+    SEED.forEach(function(s){
+      var room=rooms[s[0]],from=s[1],vals=s[2];
+      vals.forEach(function(v,j){
+        var idx=from+j;
+        if(idx<SLOTS.length){
+          room.flow[idx]=Math.min(room.capacity,Math.round(v*(0.85+0.3*rnd(s[0]*7+idx*3+2))));
+        }
+      });
+    });
+    var zones=ZONE_DEFS.map(function(d,k){
+      return {id:d[0],name:d[1],building:d[2],capacity:d[3],
+        flow:SLOTS.map(function(_,i){
+          return Math.min(d[3],Math.round(d[3]*Math.min(0.98,LIB_CURVE[i]*1.28)*
+            (0.78+0.20*rnd(k*37+i*11+3))));
+        })};
+    });
+    return {meta:{date:"2026-12-05",weekday:"周六",week:"节假日 · 活动日",demo:true,scene:"holiday"},
+            slots:SLOTS.slice(),rooms:rooms,zones:zones};
+  }
+
+  function conflicts(data,events){
+    return events.map(function(ev){
+      var room=null;
+      for(var q=0;q<data.rooms.length;q++){
+        if(data.rooms[q].id===ev.roomId){room=data.rooms[q];break;}
+      }
+      if(!room) return {event:ev,room:null,peak:0,peakSlot:ev.start,per:[],level:"missing"};
+      var peak=0,peakSlot=ev.start,per=[];
+      for(var i=Math.max(0,ev.start);i<Math.min(data.slots.length,ev.end);i++){
+        var c=Math.max(0,room.flow[i]||0);
+        per.push({i:i,count:c});
+        if(c>peak){peak=c;peakSlot=i;}
+      }
+      return {event:ev,room:room,peak:peak,peakSlot:peakSlot,per:per,
+              level:peak===0?"clear":(peak<=10?"light":"heavy")};
+    });
+  }
+
+  function suggestRooms(data,events,ev,slot){
+    var busy={};
+    events.forEach(function(e){if(slot>=e.start&&slot<e.end)busy[e.roomId]=true;});
+    var home="";
+    data.rooms.forEach(function(r){if(r.id===ev.roomId)home=r.building;});
+    var cands=data.rooms.filter(function(r){return !busy[r.id]&&r.id!==ev.roomId;}).map(function(r){
+      var c=Math.max(0,r.flow[slot]||0);
+      return {id:r.id,building:r.building,free:r.capacity-c,ratio:c/r.capacity};
+    }).filter(function(x){return x.free>=15&&x.ratio<0.5;});
+    cands.sort(function(a,b){
+      var pa=(a.building===home?0:1),pb=(b.building===home?0:1);
+      if(pa!==pb)return pa-pb;
+      return b.free-a.free;
+    });
+    return cands.slice(0,3);
+  }
+
+  /* ===== 空间导览：楼层归属与剩余座位（沿用活动优先口径） ===== */
+  function floorOf(id){
+    var m=/^[A-Za-z](\d)/.exec(String(id));
+    return m?Number(m[1]):1;
+  }
+
+  function spaceStats(data,i,events){
+    var snap=snapshot(data,i,events), evs=events||[], items=[];
+    function evOf(id){
+      var hit=null;
+      evs.forEach(function(e){if(e.roomId===id&&i>=e.start&&i<e.end)hit=e;});
+      return hit;
+    }
+    snap.rooms.forEach(function(r){
+      items.push({id:r.id,name:r.name,building:r.building,kind:"教室",floor:floorOf(r.id),
+        capacity:r.capacity,count:r.count,free:r.reserved?0:Math.max(0,r.capacity-r.count),
+        reserved:r.reserved,event:r.event,state:r.state});
+    });
+    snap.zones.forEach(function(z){
+      var ev=evOf(z.id);
+      items.push({id:z.id,name:z.name,building:z.building,kind:"阅览区",floor:floorOf(z.id),
+        capacity:z.capacity,count:z.count,free:ev?0:Math.max(0,z.capacity-z.count),
+        reserved:!!ev,event:ev,state:null});
+    });
+    return {items:items,snap:snap};
+  }
+
+  return {SLOTS:SLOTS,buildDemo:buildDemo,buildHoliday:buildHoliday,
+          EVENTS_DEMO:EVENTS_DEMO,formatEvents:formatEvents,parseEvents:parseEvents,
+          conflicts:conflicts,suggestRooms:suggestRooms,floorOf:floorOf,spaceStats:spaceStats,
+          stateOf:stateOf,totalsBySlot:totalsBySlot,snapshot:snapshot,
+          toCSV:toCSV,fromCSV:fromCSV,parseCSV:parseCSV};
+})();
+</script>
+
+<script id="ui">
+(function(){
+  "use strict";
+  var V=window.CampusViz;
+  var scene="teaching";
+  var DATA=V.buildDemo();
+  var slot=6, building="全部", playing=false, timer=null;
+  var sortKey="ratio", sortDir=1;
+  var EVENTS=V.EVENTS_DEMO.map(function(e){
+    return {name:e.name,org:e.org,roomId:e.roomId,start:e.start,end:e.end};
+  });
+  var eventsText=V.formatEvents(EVENTS,DATA.slots);
+  function store(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  var savedEvents=load("campus_events"), savedScene=load("campus_scene");
+  if(savedEvents){try{EVENTS=V.parseEvents(savedEvents,DATA.slots);eventsText=savedEvents;}catch(e){}}
+  var mapView="campus", mapBuilding="", mapFloor=1, mapSelected=null;
+  var COLOR={green:"#2F5D4C",clay:"#B1603A",slate:"#58707B",gold:"#B99135"};
+  var STATE_META=[
+    {key:"reserved",label:"活动预留（优先）",color:"#B1603A"},
+    {key:"high",label:"高负荷",color:"#2F5D4C"},
+    {key:"normal",label:"正常使用",color:"#7BA68C"},
+    {key:"low",label:"低利用",color:"#C7D8C5"},
+    {key:"free",label:"空闲",color:"#EDE7D8"}
+  ];
+  var $=function(id){return document.getElementById(id);};
+  var fmt=function(n){return Number(n).toLocaleString("zh-CN");};
+  var pct=function(x){return (x*100).toFixed(1)+"%";};
+
+  function slotLabel(i){
+    var s=DATA.slots[i]||"--:--";
+    var e=(i<DATA.slots.length-1)?DATA.slots[i+1]:"22:00";
+    return s+"–"+e;
+  }
+  function notice(msg,err){
+    var el=$("notice"); el.textContent=msg; el.style.color=err?"#B1603A":"#2F5D4C";
+    clearTimeout(el._t); el._t=setTimeout(function(){el.textContent="";},4200);
+  }
+
+  /* ---------- 折线图 ---------- */
+  function renderTrend(){
+    var t=V.totalsBySlot(DATA), n=DATA.slots.length;
+    var W=720,H=272,L=54,R=16,T=16,B=36;
+    var maxV=Math.max.apply(null,t.room.concat(t.lib,[1]));
+    var yMax=Math.max(200,Math.ceil(maxV/200)*200);
+    var X=function(i){return L+i*(W-L-R)/(n-1);};
+    var Y=function(v){return T+(1-v/yMax)*(H-T-B);};
+    var s=[];
+    s.push('<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="全天人流趋势">');
+    for(var g=0;g<=4;g++){
+      var val=yMax*g/4, yy=Y(val);
+      s.push('<line class="gridline" x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'"/>');
+      s.push('<text x="'+(L-9)+'" y="'+(yy+3.5)+'" text-anchor="end">'+fmt(val)+'</text>');
+    }
+    s.push('<line class="axis" x1="'+L+'" y1="'+(H-B)+'" x2="'+(W-R)+'" y2="'+(H-B)+'"/>');
+    DATA.slots.forEach(function(sl,i){
+      if(i%2===0||i===n-1){
+        s.push('<text x="'+X(i)+'" y="'+(H-B+17)+'" text-anchor="middle">'+sl+'</text>');
+      }
+      s.push('<line x1="'+X(i)+'" y1="'+(H-B)+'" x2="'+X(i)+'" y2="'+(H-B+4)+'" stroke="#CFC7B4"/>');
+    });
+    s.push('<line class="now" x1="'+X(slot)+'" y1="'+T+'" x2="'+X(slot)+'" y2="'+(H-B)+'"/>');
+    s.push('<text x="'+X(slot)+'" y="'+(T-3)+'" text-anchor="middle" fill="#B1603A">'+DATA.slots[slot]+'</text>');
+    function series(arr,color){
+      var pts=arr.map(function(v,i){return X(i).toFixed(1)+","+Y(v).toFixed(1);}).join(" ");
+      s.push('<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linejoin="round"/>');
+      arr.forEach(function(v,i){
+        var r=(i===slot)?5:3;
+        s.push('<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="'+r+'" fill="'+(i===slot?color:"#FFFCF4")+'" stroke="'+color+'" stroke-width="1.6"><title>'+slotLabel(i)+' · '+fmt(v)+' 人</title></circle>');
+      });
+    }
+    series(t.room,COLOR.green);
+    series(t.lib,COLOR.slate);
+    s.push('</svg>');
+    $("trendChart").innerHTML=s.join("");
+  }
+
+  /* ---------- 状态构成 ---------- */
+  function renderStates(snap){
+    var total=snap.total||1, stack=[],list="";
+    STATE_META.forEach(function(m){
+      var c=snap.states[m.key], p=c/total;
+      if(c>0) stack.push('<div style="width:'+(p*100).toFixed(2)+'%;background:'+m.color+'" title="'+m.label+' '+c+' 间"></div>');
+      list+='<div class="row"><span class="sw" style="background:'+m.color+'"></span>'+
+            '<span>'+m.label+'</span><span class="n">'+c+' 间</span>'+
+            '<span class="p">'+pct(p)+'</span></div>';
+    });
+    $("stateStack").innerHTML=stack.join("");
+    $("stateList").innerHTML=list;
+    var peak=tPeak();
+    var reservedNote=snap.reservedCount
+      ? '<br><span style="color:#B1603A">按活动优先口径，本时段 '+snap.reservedCount+
+        ' 间教室已锁定给活动，不计入自习可用容量。</span>'
+      : "";
+    $("stateNote").innerHTML="全楼共 "+total+" 间教室、"+fmt(snap.capTotal)+" 个座位；"+
+      "当日教室使用高峰出现在 <b>"+peak+"</b>。"+reservedNote;
+  }
+  function tPeak(){
+    var t=V.totalsBySlot(DATA);
+    var best=0; t.room.forEach(function(v,i){if(v>t.room[best])best=i;});
+    return slotLabel(best);
+  }
+
+  /* ---------- 热力图 ---------- */
+  function heatColor(r){
+    if(r<=0) return {bg:"#FFFCF4",fg:"#B6AE9A"};
+    if(r<0.2) return {bg:"#E9EFE6",fg:"#3A463C"};
+    if(r<0.4) return {bg:"#CFE0CE",fg:"#2A3A2E"};
+    if(r<0.6) return {bg:"#A8C7AE",fg:"#22352A"};
+    if(r<0.8) return {bg:"#6E9C7F",fg:"#FFFFFF"};
+    return {bg:"#2F5D4C",fg:"#FFFFFF"};
+  }
+  function renderHeat(){
+    var rooms=DATA.rooms.filter(function(r){return building==="全部"||r.building===building;});
+    var groups=[];
+    rooms.forEach(function(r){
+      var g=groups.filter(function(x){return x.name===r.building;})[0];
+      if(!g){g={name:r.building,items:[]};groups.push(g);}
+      g.items.push(r);
+    });
+    var h=['<thead><tr><th style="text-align:left">教室</th>'];
+    DATA.slots.forEach(function(sl){h.push('<th>'+sl+'</th>');});
+    h.push('</tr></thead>');
+    groups.forEach(function(g){
+      h.push('<tbody><tr><td class="grp" colspan="'+(DATA.slots.length+1)+'">'+g.name+
+             '　·　'+g.items.length+' 间</td></tr>');
+      g.items.forEach(function(r){
+        h.push('<tr><td class="name">'+r.id+'</td>');
+        r.flow.forEach(function(c,i){
+          var ratio=c/r.capacity, col=heatColor(ratio);
+          var ev=eventAt(r.id,i);
+          var extra=ev?'box-shadow:inset 0 0 0 2px #B1603A;':'';
+          var pre=ev?'【活动优先 · 已预留】'+String(ev.name).replace(/"/g,"")+' · ':'';
+          h.push('<td class="cell" style="background:'+col.bg+';color:'+col.fg+';'+extra+'" '+
+                 'title="'+pre+r.id+' '+slotLabel(i)+' · '+c+' 人 / '+r.capacity+' 座 · '+pct(ratio)+'">'+
+                 (c>0?c:"·")+(ev?'<span style="font-size:9px;vertical-align:super;color:inherit">活</span>':'')+'</td>');
+        });
+        h.push('</tr>');
+      });
+      h.push('</tbody>');
+    });
+    $("heatTable").innerHTML=h.join("");
+    var lg=['<span>使用率：</span>'];
+    [[0,"0"],[0.15,"&lt;20%"],[0.3,"20–40%"],[0.5,"40–60%"],[0.7,"60–80%"],[0.9,"&gt;80%"]].forEach(function(p){
+      var c=heatColor(p[0]);
+      lg.push('<span class="sw" style="background:'+c.bg+'"></span>'+p[1]);
+    });
+    lg.push('<span style="margin-left:12px">格内数字＝在室人数，「·」表示空闲</span>');
+    lg.push('<span style="margin-left:12px;color:#B1603A">赭色描边＋「活」＝活动优先预留时段，自习不可用</span>');
+    $("heatLegend").innerHTML=lg.join("");
+  }
+
+  /* ---------- 排行 / 图书馆 ---------- */
+  function bar(nm,fill,num,ratio){
+    return '<div class="bar-row"><span class="nm">'+nm+'</span>'+
+      '<span class="bar-track"><span class="bar-fill" style="width:'+Math.min(100,ratio*100).toFixed(1)+'%;background:'+fill+'"></span></span>'+
+      '<span class="num">'+num+'</span></div>';
+  }
+  function renderRank(snap){
+    /* 活动优先：已锁定的教室不再作为自习去处参与排行推荐 */
+    var all=snap.rooms.filter(function(r){return building==="全部"||r.building===building;});
+    var rs=all.filter(function(r){return !r.reserved;}).sort(function(a,b){return b.ratio-a.ratio;});
+    $("rankBars").innerHTML=rs.map(function(r){
+      var col=r.state.key==="high"?COLOR.clay:(r.state.key==="free"?"#CFC7B4":COLOR.green);
+      return bar(r.id,col,'<b>'+pct(r.ratio)+'</b>',r.ratio);
+    }).join("")||'<div class="mini-note">当前筛选下没有教室</div>';
+    $("rankNote").textContent="按活动优先口径排除 "+snap.reservedCount+
+      " 间活动预留教室；当前有 "+rs.length+" 间可供自习。";
+  }
+  function renderLib(snap){
+    $("libBars").innerHTML=snap.zones.map(function(z){
+      return bar(z.name,COLOR.slate,'<b>'+fmt(z.count)+'</b> / '+z.capacity,z.ratio);
+    }).join("");
+    $("libNote").innerHTML="在馆合计 <b>"+fmt(snap.libTotal)+"</b> 人，占图书馆 "+fmt(snap.zoneCap)+
+      " 个座位的 <b>"+pct(snap.libRatio)+"</b>。";
+  }
+
+  /* ---------- 明细表 ---------- */
+  function renderTable(snap){
+    var rs=snap.rooms.filter(function(r){return building==="全部"||r.building===building;});
+    rs.sort(function(a,b){
+      var x=a[sortKey],y=b[sortKey];
+      if(sortKey==="state"){x=a.ratio;y=b.ratio;}
+      if(typeof x==="string") return x.localeCompare(y)*(-sortDir);
+      return (x-y)*(-sortDir);
+    });
+    $("dataBody").innerHTML=rs.map(function(r){
+      var meta=STATE_META.filter(function(m){return m.key===r.state.key;})[0];
+      var ev=eventAt(r.id,slot);
+      return '<tr><td class="l"><b>'+r.id+'</b></td><td class="l">'+r.building+'</td>'+
+        '<td>'+r.capacity+'</td><td>'+r.count+'</td>'+
+        '<td><span class="ratio-mini"><span class="t"><i style="width:'+Math.min(100,r.ratio*100).toFixed(1)+'%"></i></span>'+
+        '<span>'+pct(r.ratio)+'</span></span></td>'+
+        '<td class="l"><span class="state-pill"><i style="background:'+meta.color+'"></i>'+r.state.label+'</span></td>'+
+        '<td class="l">'+(ev?'<span style="color:#B1603A">'+ev.name+' · 优先占用</span>':'—')+'</td></tr>';
+    }).join("");
+  }
+
+  /* ---------- KPI ---------- */
+  function renderKPI(snap){
+    $("kpiLib").innerHTML=fmt(snap.libTotal)+'<em>人</em>';
+    $("kpiLibFoot").textContent="占 "+fmt(snap.zoneCap)+" 个座位 · "+pct(snap.libRatio);
+    $("kpiRoom").innerHTML=fmt(snap.roomTotal)+'<em>人</em>';
+    $("kpiRoomFoot").textContent=snap.total+" 间教室 · "+fmt(snap.capTotal)+" 个座位";
+    $("kpiRatio").innerHTML=pct(snap.selfRatio);
+    $("kpiRatioFoot").textContent=snap.reservedCount
+      ? "已剔除 "+snap.reservedCount+" 间活动教室 · 全口径 "+pct(snap.avgRatio)
+      : "当前无活动预留教室 · 全口径 "+pct(snap.avgRatio);
+    $("kpiFree").innerHTML=snap.states.free+'<em>间</em>';
+    $("kpiFreeFoot").textContent="另有 "+snap.states.low+" 间处于低利用";
+  }
+
+  function renderAll(){
+    var snap=V.snapshot(DATA,slot,EVENTS);
+    $("slotLabel").textContent=slotLabel(slot);
+    $("slotRange").value=String(slot);
+    document.title="校园空间使用可视化 · "+slotLabel(slot);
+    renderKPI(snap); renderTrend(); renderStates(snap);
+    renderHeat(); renderRank(snap); renderLib(snap); renderTable(snap); renderEvents(); renderMap();
+  }
+
+  function initMeta(){
+    var m=DATA.meta;
+    $("metaLine").textContent=(m.demo?"演示数据":"已导入实测数据")+" · "+m.date+
+      (m.weekday?" "+m.weekday:"")+(m.week?" · "+m.week:"");
+    $("stampDate").textContent=m.date.replace(/-/g,".");
+    $("footStamp").textContent=m.date;
+    var sel=$("buildingSel");
+    var bs=[]; DATA.rooms.forEach(function(r){if(bs.indexOf(r.building)<0)bs.push(r.building);});
+    sel.innerHTML='<option value="全部">全部教学楼</option>'+
+      bs.map(function(b){return '<option value="'+b+'">'+b+'</option>';}).join("");
+    sel.value=building;
+    $("slotRange").max=String(DATA.slots.length-1);
+    $("sceneSel").value=scene;
+    $("customOpt").disabled=(scene!=="custom");
+  }
+
+  function switchScene(s,silent){
+    if(s==="custom") return;
+    scene=s;
+    DATA=(s==="holiday")?V.buildHoliday():V.buildDemo();
+    slot=Math.min(slot,DATA.slots.length-1);
+    building="全部";
+    store("campus_scene",s);
+    try{EVENTS=V.parseEvents(eventsText,DATA.slots);}catch(e){}
+    initMeta(); renderAll();
+    if(!silent) notice(s==="holiday"
+      ? "已切换为节假日（活动日）场景：教室无排课、自习者分散"
+      : "已切换为教学日场景");
+  }
+
+  /* ---------- 节假日活动保障 ---------- */
+  function eventAt(roomId,i){
+    var hit=null;
+    EVENTS.forEach(function(e){if(e.roomId===roomId&&i>=e.start&&i<e.end)hit=e;});
+    return hit;
+  }
+  function evRange(e){
+    return (DATA.slots[e.start]||"08:00")+"–"+(e.end<DATA.slots.length?DATA.slots[e.end]:"22:00");
+  }
+  function renderEvents(){
+    var cf=V.conflicts(DATA,EVENTS);
+    var heavy=cf.filter(function(c){return c.level==="heavy";}).length;
+    var light=cf.filter(function(c){return c.level==="light";}).length;
+    var clear=cf.filter(function(c){return c.level==="clear";}).length;
+    var people=cf.reduce(function(a,c){return a+c.peak;},0);
+    var locked=EVENTS.filter(function(e){return slot>=e.start&&slot<e.end;}).length;
+    $("eventSummary").innerHTML=
+      '<span>活动共 <b>'+cf.length+'</b> 场</span><span class="sep">|</span>'+
+      '<span>本时段优先锁定 <b>'+locked+'</b> 间</span><span class="sep">|</span>'+
+      '<span>需清场 <b>'+heavy+'</b> 场</span><span class="sep">|</span>'+
+      '<span>轻微占用 <b>'+light+'</b> 场</span><span class="sep">|</span>'+
+      '<span>已清场 <b>'+clear+'</b> 场</span><span class="sep">|</span>'+
+      '<span>峰值需疏导 <b>'+people+'</b> 人</span>';
+    $("eventBody").innerHTML=cf.map(function(c){
+      var e=c.event;
+      var inNow=(slot>=e.start&&slot<e.end);
+      var at=inNow?slot:c.peakSlot;
+      var cur=c.room?(c.room.flow[at]||0):0;
+      var sugs=V.suggestRooms(DATA,EVENTS,e,at);
+      var sug=sugs.length?sugs.map(function(x){
+        return x.id+"（"+x.building+" · 余 "+x.free+" 座）";}).join("、"):"暂无满足条件的空闲教室";
+      var lv={heavy:"需清场",light:"轻微占用",clear:"已清场",missing:"教室不存在"}[c.level];
+      return '<tr>'+
+        '<td class="ev-name"><b>'+e.name+'</b>'+(inNow?'<span class="ev-now">进行中</span>':'')+'</td>'+
+        '<td>'+e.roomId+(c.room?'<br><span style="color:#6E6A5D;font-size:10.5px">'+
+          c.room.building+' · '+c.room.capacity+' 座</span>':'')+'</td>'+
+        '<td>'+evRange(e)+'</td>'+
+        '<td>'+(e.org||"—")+'</td>'+
+        '<td><b style="color:'+(c.level==="heavy"?"#B1603A":"#26261F")+'">'+cur+'</b> 人'+
+          '<br><span style="color:#6E6A5D;font-size:10.5px">峰值 '+c.peak+' 人 @ '+
+          (DATA.slots[c.peakSlot]||"—")+'</span></td>'+
+        '<td><span class="lv '+c.level+'">'+lv+'</span></td>'+
+        '<td class="ev-sug">'+sug+'</td></tr>';
+    }).join("");
+    $("eventCap").textContent=scene==="holiday"
+      ? "节假日（活动日）· 活动优先：教室无排课、自习者分散，预留教室归活动使用，下表为待清退占用与转移建议"
+      : "活动优先：预留时段教室归活动使用，在室自习者需清退；切到「节假日（活动日）」可查看典型情形";
+  }
+  function applyEventsText(txt,silent){
+    try{
+      EVENTS=V.parseEvents(txt,DATA.slots);
+      eventsText=txt; store("campus_events",txt);
+      $("eventText").value=txt;
+      renderEvents(); renderHeat(); renderTable(V.snapshot(DATA,slot,EVENTS));
+      if(!silent) notice("排期已更新："+EVENTS.length+" 场活动");
+    }catch(err){ notice("排期格式有误："+err.message,true); }
+  }
+  function buildNoticeText(){
+    var cf=V.conflicts(DATA,EVENTS).filter(function(c){
+      return c.level!=="clear"&&c.level!=="missing";});
+    var lines=["【教室清场与自习疏导通知】"+DATA.meta.date+
+               (DATA.meta.weekday?"（"+DATA.meta.weekday+"）":""),
+               "规则：活动教室预留优先，预留时段内自习同学请配合移步至下方建议教室。",""];
+    if(!cf.length) lines.push("当前各活动预留教室均已清场，无需疏导。");
+    cf.forEach(function(c,i){
+      var e=c.event,at=(slot>=e.start&&slot<e.end)?slot:c.peakSlot;
+      var sugs=V.suggestRooms(DATA,EVENTS,e,at);
+      lines.push((i+1)+". "+e.name+"｜"+e.roomId+"（"+(c.room?c.room.building:"")+"，"+evRange(e)+"）");
+      lines.push("   该时段仍有约 "+(c.room?(c.room.flow[at]||0):0)+" 人自习，请于活动开始前 15 分钟清场。");
+      lines.push("   建议转移："+(sugs.length?sugs.map(function(x){
+        return x.id+"（余 "+x.free+" 座）";}).join("、"):"暂无合适教室，请临时开放备用教室")+"。");
+    });
+    lines.push("","请自习同学配合移步，谢谢！");
+    return lines.join("\n");
+  }
+
+  /* ---------- 校园空间导览图：等轴测 3D 楼体 ---------- */
+  /* 以后照自己学校重建时，主要改这张表：match 是楼名片段，ox/oy 是楼体底面最前角
+     在画布上的坐标，W＝楼宽、D＝进深。楼层数由房间编号推导（A101→1F、L3→3F，
+     规则在数据层 floorOf）。表里没有的楼会按顺序自动占位，不会漏画。 */
+  var CAMPUS_LAYOUT=[
+    {match:"明德楼",kind:"教学楼",ox:172,oy:186,W:100,D:70},
+    {match:"致远楼",kind:"教学楼",ox:420,oy:158,W:100,D:70},
+    {match:"博学楼",kind:"教学楼",ox:668,oy:190,W:100,D:70},
+    {match:"图书馆",kind:"图书馆",ox:456,oy:348,W:108,D:76}
+  ];
+  var SERVICE_LABELS=["楼梯","公共休息区","卫生间","设备间","开水间","疏散通道"];
+  var LIB_SERVICE=["书架区","服务台","楼梯","公共休息区"];
+  var FONT_SERIF="'Songti SC','SimSun','STSong',serif";
+  var FONT_MONO="Consolas,Menlo,monospace";
+
+  function findAttr(node,attr){
+    while(node&&node.getAttribute){
+      var v=node.getAttribute(attr);
+      if(v) return v;
+      node=node.parentNode;
+    }
+    return null;
+  }
+  function spaceFreeColor(f){
+    if(f>=0.6) return {fill:"#E7EFE2",stroke:"#7BA68C",ink:"#2F5D4C"};
+    if(f>=0.3) return {fill:"#DCE7D5",stroke:"#6E9C7F",ink:"#2F5D4C"};
+    if(f>=0.1) return {fill:"#F3E7C8",stroke:"#C7A94A",ink:"#8A6A1F"};
+    return {fill:"#F4DED0",stroke:"#B1603A",ink:"#9B4A28"};
+  }
+  function shade(hex,f){
+    var n=parseInt(String(hex).slice(1),16);
+    return '#'+[(n>>16)&255,(n>>8)&255,n&255].map(function(v){
+      return ('0'+Math.max(0,Math.min(255,Math.round(v*f))).toString(16)).slice(-2);
+    }).join('');
+  }
+  function iso(ox,oy,x,y,z){return [ox+(x-y),oy+(x+y)*0.5-z];}
+  function isoF(ox,oy,x,y,z){return [ox+(x-y)*0.82,oy+(x+y)*0.26-z];}
+  function boxOf(fn,ox,oy,x,y,w,d,z0,h){
+    return {a:fn(ox,oy,x,y,z0),b:fn(ox,oy,x+w,y,z0),
+            c:fn(ox,oy,x+w,y+d,z0),d:fn(ox,oy,x,y+d,z0),
+            A:fn(ox,oy,x,y,z0+h),B:fn(ox,oy,x+w,y,z0+h),
+            C:fn(ox,oy,x+w,y+d,z0+h),D:fn(ox,oy,x,y+d,z0+h)};
+  }
+  function P(pts){return pts.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ");}
+  function poly(pts,fill,stroke,extra){
+    return '<polygon points="'+P(pts)+'" fill="'+fill+'" stroke="'+stroke+
+           '" stroke-width="1.15" stroke-linejoin="round" '+(extra||"")+'/>';
+  }
+  function line(a,b,col,w,dash){
+    return '<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+
+           '" y2="'+b[1].toFixed(1)+'" stroke="'+col+'" stroke-width="'+(w||1)+'"'+
+           (dash?' stroke-dasharray="'+dash+'"':"")+'/>';
+  }
+  function tx(x,y,str,size,col,family,weight){
+    return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" '+
+           'style="font-size:'+size+'px;fill:'+col+';font-family:'+(family||FONT_SERIF)+
+           (weight?';font-weight:'+weight:"")+'">'+str+"</text>";
+  }
+  function txL(x,y,str,size,col,family){
+    return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" style="font-size:'+size+
+           'px;fill:'+col+';font-family:'+(family||FONT_SERIF)+'">'+str+"</text>";
+  }
+  function campusBuildings(stats){
+    var names=[];
+    stats.items.forEach(function(it){if(names.indexOf(it.building)<0)names.push(it.building);});
+    var libs=[],teach=[];
+    names.forEach(function(n){(n.indexOf("图书馆")>=0?libs:teach).push(n);});
+    var ordered=teach.concat(libs), taken=[], out=[];
+    ordered.forEach(function(n){
+      var isLib=n.indexOf("图书馆")>=0, idx=-1;
+      CAMPUS_LAYOUT.forEach(function(c,k){
+        if(idx<0&&!taken[k]&&n.indexOf(c.match)>=0) idx=k;
+      });
+      if(idx<0) CAMPUS_LAYOUT.forEach(function(c,k){if(idx<0&&!taken[k]) idx=k;});
+      if(idx<0) idx=0;
+      taken[idx]=true;
+      out.push({name:n,kind:isLib?"图书馆":"教学楼",geo:CAMPUS_LAYOUT[idx]});
+    });
+    return out;
+  }
+  function buildingSummary(stats,name){
+    var its=stats.items.filter(function(it){return it.building===name;});
+    var cap=0,free=0,usable=0,floors=[];
+    its.forEach(function(it){
+      cap+=it.capacity;free+=it.free;
+      if(!it.reserved&&it.free>0)usable++;
+      if(floors.indexOf(it.floor)<0)floors.push(it.floor);
+    });
+    floors.sort(function(a,b){return a-b;});
+    return {items:its,cap:cap,free:free,usable:usable,floors:floors};
+  }
+  function svgDefs(){
+    return '<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" '+
+      'patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" '+
+      'stroke="#C79A85" stroke-width="3.5"/></pattern></defs>';
+  }
+  function tree3d(s,x,y){
+    s.push('<ellipse cx="'+(x+6)+'" cy="'+(y+5)+'" rx="12" ry="4.6" fill="#CFC6B0" opacity=".6"/>');
+    s.push('<rect x="'+(x-2)+'" y="'+(y-13)+'" width="4" height="13" fill="#8A7A5C"/>');
+    s.push('<circle cx="'+x+'" cy="'+(y-21)+'" r="11.5" fill="#C7D8C5" stroke="#8FAE93" stroke-width="1.1"/>');
+    s.push('<circle cx="'+(x-3.5)+'" cy="'+(y-24)+'" r="7" fill="#DEEADB"/>');
+    s.push('<circle cx="'+(x+4)+'" cy="'+(y-17)+'" r="5" fill="#B6CCB4" opacity=".75"/>');
+  }
+
+  /* 一栋立体楼：顶面 + 两个侧面 + 阴影 + 窗格/柱廊 */
+  function drawIsoBldg(s,b,stats){
+    var sum=buildingSummary(stats,b.name), g=b.geo;
+    var col=spaceFreeColor(sum.cap?sum.free/sum.cap:0);
+    var floors=Math.max(1,sum.floors.length), H=26*floors+10;
+    var q=boxOf(iso,g.ox,g.oy,0,0,g.W,g.D,0,H);
+    var edge="#6B6453";
+    s.push('<g class="bldg" data-b="'+b.name+'">');
+    s.push('<title>'+b.name+' · 剩余 '+sum.free+' 座 / '+sum.cap+' 座 · '+floors+' 层，点击进入立体分层</title>');
+    /* 地面投影 */
+    s.push(poly([q.a,q.b,q.c,q.d].map(function(p){return [p[0]+16,p[1]+9];}),
+                "#C9C0AA","none",'opacity=".5"'));
+    /* 图书馆：台阶 + 柱廊；教学楼：成排窗格 */
+    if(b.kind==="图书馆"){
+      for(var t=0;t<3;t++){
+        var e=5+t*6;
+        var st=boxOf(iso,g.ox,g.oy,-e,-e,g.W+2*e,g.D+2*e,0,2);
+        s.push(poly([st.A,st.B,st.C,st.D],"#E6E0CE","#B9B09A"));
+      }
+    }
+    /* 两个可见侧面：左面偏亮、右面偏暗 */
+    s.push(poly([q.a,q.d,q.D,q.A],shade(col.fill,.82),edge));
+    s.push(poly([q.a,q.b,q.B,q.A],shade(col.fill,.63),edge));
+    /* 层间线 */
+    for(var k=1;k<floors;k++){
+      var z=26*k;
+      s.push(line(iso(g.ox,g.oy,0,0,z),iso(g.ox,g.oy,0,g.D,z),"#9A927E",1));
+      s.push(line(iso(g.ox,g.oy,0,0,z),iso(g.ox,g.oy,g.W,0,z),"#8A8270",1));
+    }
+    if(b.kind==="图书馆"){
+      var zTop=H*0.68, zBase=5;
+      for(var c=0;c<5;c++){
+        var u=(c+0.5)/5;
+        var pT=iso(g.ox,g.oy,u*g.W,0,zTop), pB=iso(g.ox,g.oy,u*g.W,0,zBase);
+        s.push(line(pB,pT,"#EDE6D4",4.6));
+        s.push(line(pB,pT,"#9A927E",0.7));
+      }
+      s.push(line(iso(g.ox,g.oy,0,0,zTop+3),iso(g.ox,g.oy,g.W,0,zTop+3),"#EDE6D4",5));
+      for(var c2=0;c2<3;c2++){
+        var v=(c2+0.5)/3;
+        s.push(line(iso(g.ox,g.oy,0,v*g.D,zBase),iso(g.ox,g.oy,0,v*g.D,zTop),"#DFD8C4",3.6));
+      }
+    }else{
+      for(var fl=0;fl<floors;fl++){
+        var z0=8+fl*26, zh=13;
+        for(var c3=0;c3<4;c3++){
+          var u0=0.08+c3*0.21, u1=u0+0.14;
+          s.push(poly([iso(g.ox,g.oy,u0*g.W,0,z0+zh),iso(g.ox,g.oy,u1*g.W,0,z0+zh),
+                       iso(g.ox,g.oy,u1*g.W,0,z0),iso(g.ox,g.oy,u0*g.W,0,z0)],
+                      "#F8F3E4","#9A927E"));
+        }
+        for(var c4=0;c4<3;c4++){
+          var v0=0.10+c4*0.27, v1=v0+0.17;
+          s.push(poly([iso(g.ox,g.oy,0,v0*g.D,z0+zh),iso(g.ox,g.oy,0,v1*g.D,z0+zh),
+                       iso(g.ox,g.oy,0,v1*g.D,z0),iso(g.ox,g.oy,0,v0*g.D,z0)],
+                      "#EDE7D6","#A29A85"));
+        }
+      }
+    }
+    /* 顶面：着色 + 女儿墙内框 + 楼名与剩余座位 */
+    s.push(poly([q.A,q.B,q.C,q.D],col.fill,"#5E5849",'class="bldg-body"'));
+    var inA=iso(g.ox,g.oy,7,7,H), inB=iso(g.ox,g.oy,g.W-7,7,H),
+        inC=iso(g.ox,g.oy,g.W-7,g.D-7,H), inD=iso(g.ox,g.oy,7,g.D-7,H);
+    s.push(poly([inA,inB,inC,inD],"none","#A9A08A",'stroke-dasharray="3 3" opacity=".75"'));
+    var cx=(q.A[0]+q.C[0])/2, cy=(q.A[1]+q.C[1])/2;
+    s.push('<rect x="'+(cx-66)+'" y="'+(cy-30)+'" width="132" height="60" fill="#FFFDF7" '+
+           'opacity=".9" stroke="'+col.stroke+'" stroke-width="1"/>');
+    s.push(tx(cx,cy-12,b.name,13,"#26261F",FONT_SERIF,700));
+    s.push(tx(cx,cy+6,"余 "+fmt(sum.free)+" 座",17,col.ink,FONT_MONO,700));
+    s.push('<line x1="'+(cx-56)+'" y1="'+(cy+14)+'" x2="'+(cx+56)+'" y2="'+(cy+14)+
+           '" stroke="'+col.stroke+'" stroke-width="0.7" opacity=".65"/>');
+    s.push(tx(cx,cy+25,b.kind+" · "+floors+" 层 · 占用 "+pct(sum.cap?(sum.cap-sum.free)/sum.cap:0),
+              9,"#5A564A"));
+    s.push(tx(q.c[0],q.c[1]+16,"点击楼体看分层 →",10.5,"#B1603A"));
+    s.push('</g>');
+  }
+
+  function renderCampus3D(stats,builds){
+    var s=['<svg viewBox="0 0 960 510" id="campusSvg" role="img" aria-label="立体校园空间总览">',
+           svgDefs(),'<rect width="960" height="510" fill="#FBF8EF"/>'];
+    /* 等轴测铺装网格 */
+    for(var t=-1000;t<1600;t+=44){
+      s.push(line([t,0],[t+1020,510],"#EDE6D4",1));
+      s.push(line([t,510],[t+1020,0],"#EDE6D4",1));
+    }
+    /* 十字主干道（斜向平行带） */
+    s.push(poly([[0,140],[960,620],[960,654],[0,174]],"#E4DECC","#D2C8B0"));
+    s.push(line([0,157],[960,637],"#FFFDF7",1.4,"12 10"));
+    s.push(poly([[960,140],[0,620],[0,654],[960,174]],"#E4DECC","#D2C8B0"));
+    s.push(line([960,157],[0,637],"#FFFDF7",1.4,"12 10"));
+    /* 绿地（等轴测菱形） */
+    [[86,398],[878,398]].forEach(function(p){
+      s.push(poly([[p[0],p[1]-44],[p[0]+88,p[1]],[p[0],p[1]+44],[p[0]-88,p[1]]],
+                  "#E8EFE0","#C9D6C2"));
+    });
+    [[48,372],[96,390],[140,368],[196,392],[62,436],[116,450],[824,372],[870,390],
+     [846,436],[902,448],[292,92],[690,96],[262,308],[726,318]].forEach(function(p){
+      tree3d(s,p[0],p[1]);
+    });
+    s.push(txL(28,30,"立体校园总览 · 等轴测视图",14,"#26261F"));
+    s.push(txL(28,48,"教学楼＝窗格方楼，图书馆＝柱廊台阶；顶面写剩余座位，点楼体进入分层",10.5,"#8A8270"));
+    /* 指北针与比例尺 */
+    s.push('<circle cx="908" cy="42" r="17" fill="#FFFDF7" stroke="#A79B80"/>');
+    s.push('<path d="M908 27 L913 47 L908 42 L903 47 Z" fill="#B1603A"/>');
+    s.push(tx(908,22,"N",10,"#6E6A5D",FONT_MONO));
+    s.push(line([32,490],[112,490],"#8A8270",2));
+    s.push(line([32,486],[32,494],"#8A8270",2));
+    s.push(line([112,486],[112,494],"#8A8270",2));
+    s.push(txL(120,494,"50 m",10,"#8A8270"));
+    builds.forEach(function(b){drawIsoBldg(s,b,stats);});
+    s.push('</svg>');
+    return s.join("");
+  }
+
+  function drawService(s,x,y,w,h,label){
+    s.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+
+           '" fill="#F1EDE2" stroke="#CFC7B4" stroke-width="1.4" stroke-dasharray="4 3"/>');
+    var cx=x+w/2, cy=y+h/2;
+    if(label==="楼梯"||label==="疏散通道"){
+      for(var q=0;q<5;q++){
+        s.push('<line x1="'+(x+w*0.28)+'" y1="'+(cy-24+q*11)+'" x2="'+(x+w*0.72)+'" y2="'+(cy-24+q*11)+
+               '" stroke="#CFC7B4" stroke-width="1.4"/>');
+      }
+    }else if(label==="书架区"){
+      for(var q2=0;q2<4;q2++){
+        s.push('<rect x="'+(x+24+q2*(w-60)/4)+'" y="'+(cy-18)+'" width="'+((w-70)/5)+
+               '" height="36" fill="none" stroke="#D8D2C2" stroke-width="1.2"/>');
+      }
+    }
+    s.push('<text x="'+cx+'" y="'+(cy+42)+'" text-anchor="middle" '+
+           'style="font-size:12px;fill:#9A927E;letter-spacing:2px">'+label+'</text>');
+  }
+  function drawRoom(s,it,x,y,w,h){
+    var col=it.reserved?{fill:"url(#hatch)",stroke:"#B1603A",ink:"#9B4A28"}
+                       :spaceFreeColor(it.capacity?it.free/it.capacity:0);
+    var sel=(mapSelected===it.id), cx=x+w/2;
+    s.push('<g class="room" data-room="'+it.id+'">');
+    s.push('<title>'+it.name+' · 容量 '+it.capacity+' 座 · 在用 '+it.count+' 人 · 余 '+it.free+' 座'+
+           (it.reserved?" · 活动优先预留":"")+'</title>');
+    s.push('<rect class="room-body" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+
+           '" fill="'+col.fill+'" stroke="'+(sel?"#B1603A":col.stroke)+'" stroke-width="'+(sel?3:1.6)+'"/>');
+    s.push('<rect x="'+(cx-17)+'" y="'+(y+h-3)+'" width="34" height="5" fill="#FBF8EF"/>');
+    s.push('<text x="'+cx+'" y="'+(y+27)+'" text-anchor="middle" '+
+           'style="font-size:17px;font-weight:700;fill:#26261F;font-family:'+FONT_SERIF+'">'+it.name+'</text>');
+    s.push('<text x="'+cx+'" y="'+(y+45)+'" text-anchor="middle" '+
+           'style="font-size:10.5px;fill:#6E6A5D">'+it.kind+' · 容量 '+it.capacity+' 座</text>');
+    if(it.reserved){
+      s.push('<text x="'+cx+'" y="'+(y+80)+'" text-anchor="middle" '+
+             'style="font-size:14px;font-weight:700;fill:#9B4A28">活动优先 · 不开放自习</text>');
+      s.push('<text x="'+cx+'" y="'+(y+100)+'" text-anchor="middle" '+
+             'style="font-size:11px;fill:#9B4A28">'+(it.event?it.event.name:"")+'</text>');
+    }else{
+      s.push('<text x="'+cx+'" y="'+(y+68)+'" text-anchor="middle" style="font-size:10.5px;fill:#6E6A5D">剩余座位</text>');
+      s.push('<text x="'+cx+'" y="'+(y+97)+'" text-anchor="middle" '+
+             'style="font-size:26px;font-weight:700;fill:'+col.ink+';font-family:'+FONT_MONO+'">'+fmt(it.free)+'</text>');
+    }
+    s.push('<text x="'+cx+'" y="'+(y+116)+'" text-anchor="middle" style="font-size:9.5px;fill:#8A8270">'+
+           (it.reserved?"深色＝待清退自习者":"深色＝已占用　浅色＝空位")+'</text>');
+    var seg=10, sw=Math.min(16,(w-50)/seg-3), gap2=3, total=seg*(sw+gap2)-gap2;
+    var sx=cx-total/2, sy=y+122;
+    var used=Math.min(seg,Math.round(it.count/(it.capacity||1)*seg));
+    for(var q=0;q<seg;q++){
+      var f=(q<used)?"#7C7563":(it.reserved?"#D8CFC0":"#FFFDF7");
+      s.push('<rect x="'+(sx+q*(sw+gap2))+'" y="'+sy+'" width="'+sw+'" height="9" fill="'+f+'" stroke="#B9B09A" stroke-width="0.8"/>');
+    }
+    s.push('</g>');
+  }
+  function renderFloor(stats,items){
+    var s=['<svg viewBox="0 0 900 460" id="floorSvg" role="img" aria-label="楼层平面图">',svgDefs(),
+           '<rect width="900" height="460" fill="#FBF8EF"/>'];
+    s.push('<rect x="34" y="34" width="832" height="392" fill="#FFFDF7" stroke="#4A463B" stroke-width="4"/>');
+    s.push('<rect x="42" y="205" width="816" height="52" fill="#F0ECDD" stroke="#CFC7B4" stroke-width="1"/>');
+    s.push('<line x1="42" y1="231" x2="858" y2="231" stroke="#D8D2C2" stroke-width="1" stroke-dasharray="8 8"/>');
+    s.push('<text x="450" y="235" text-anchor="middle" style="font-size:11px;fill:#9A927E;letter-spacing:5px">走　廊</text>');
+    var x0=48, gap=10, cw=(804-gap)/2, slots=[];
+    [[x0,48,147],[x0+cw+gap,48,147],[x0,265,153],[x0+cw+gap,265,153]].forEach(function(p,i){
+      slots.push({x:p[0],y:p[1],h:p[2],i:i});
+    });
+    var svc=(mapBuilding.indexOf("图书馆")>=0)?LIB_SERVICE:SERVICE_LABELS;
+    slots.forEach(function(p,i){
+      if(i<items.length) drawRoom(s,items[i],p.x,p.y,cw,p.h);
+      else drawService(s,p.x,p.y,cw,p.h,svc[(i-items.length)%svc.length]);
+    });
+    s.push('<text x="450" y="446" text-anchor="middle" style="font-size:10px;fill:#8A8270">'+
+           mapBuilding+' · '+mapFloor+'F 俯视平面详图（非实测比例）</text>');
+    s.push('</svg>');
+    return s.join("");
+  }
+
+  /* 单栋楼：楼层上下拉开的立体分层视图 */
+  function renderBuilding3D(stats,bs){
+    var floors=bs.floors, N=floors.length;
+    var gap=(N<=2?150:(N===3?132:112)), H=230+(N-1)*gap;
+    var W=250,D=130,slab=12,OX=470;
+    var s=['<svg viewBox="0 0 960 '+H+'" id="buildingSvg" role="img" aria-label="立体分层楼体">',
+           svgDefs(),'<rect width="960" height="'+H+'" fill="#FBF8EF"/>'];
+    for(var t=-800;t<1600;t+=56){
+      s.push(line([t,0],[t+H,H],"#F0EADA",1));
+      s.push(line([t,H],[t+H,0],"#F0EADA",1));
+    }
+    s.push(txL(28,28,mapBuilding+" · 立体分层",15,"#26261F"));
+    s.push(txL(28,47,"楼层像抽屉一样上下拉开 · 点楼层聚焦 · 点房间看剩余座位 · 越往上楼层越高",10.5,"#8A8270"));
+    s.push(line([OX,116],[OX,130+(N-1)*gap+6],"#B9B09A",1.2,"5 6"));
+    var svc=(mapBuilding.indexOf("图书馆")>=0)?LIB_SERVICE:SERVICE_LABELS;
+    var rw=(W-40)/2, rd=(D-36)/2;
+    for(var k=N-1;k>=0;k--){
+      var f=floors[k], oy=130+(N-1-k)*gap, on=(f===mapFloor);
+      var fitems=bs.items.filter(function(it){return it.floor===f;});
+      var ff=0,fc=0,fr=0;
+      fitems.forEach(function(it){ff+=it.free;fc+=it.capacity;if(it.reserved)fr++;});
+      s.push('<g class="iso-layer'+(on?"":" dim")+'" data-f="'+f+'">');
+      var q=boxOf(isoF,OX,oy,0,0,W,D,0,slab);
+      s.push(poly([q.a,q.b,q.c,q.d].map(function(p){return [p[0]+13,p[1]+8];}),
+                  "#CFC6B0","none",'opacity=".5"'));
+      s.push(poly([q.a,q.d,q.D,q.A],"#CFC4AB","#8A8270"));
+      s.push(poly([q.a,q.b,q.B,q.A],"#B9AE95","#8A8270"));
+      var lcol=spaceFreeColor(fc?ff/fc:0);
+      s.push(poly([q.A,q.B,q.C,q.D],lcol.fill,"#6B6453",'class="iso-top"'));
+      s.push(line(isoF(OX,oy,10,D/2,slab+0.5),isoF(OX,oy,W-10,D/2,slab+0.5),
+                  "#CFC7B4",1,"8 6"));
+      fitems.slice(0,4).forEach(function(it,j){
+        var rx=16+(j%2)*(rw+8), ry=14+Math.floor(j/2)*(rd+8);
+        var b2=boxOf(isoF,OX,oy,rx,ry,rw,rd,slab,20);
+        var col=it.reserved?{fill:"url(#hatch)",ink:"#9B4A28",stroke:"#B1603A"}
+                           :spaceFreeColor(it.capacity?it.free/it.capacity:0);
+        var base=(col.fill==="url(#hatch)")?"#EFE3D8":col.fill;
+        s.push('<g class="iso-room'+(mapSelected===it.id?" sel":"")+'" data-room="'+it.id+'">');
+        s.push('<title>'+it.name+' · 容量 '+it.capacity+' 座 · 在用 '+it.count+' 人 · 余 '+
+               (it.reserved?"0（活动优先预留）":it.free)+' 座</title>');
+        s.push(poly([b2.a,b2.d,b2.D,b2.A],shade(base,.78),"#8A8270"));
+        s.push(poly([b2.a,b2.b,b2.B,b2.A],shade(base,.60),"#8A8270"));
+        s.push(poly([b2.A,b2.B,b2.C,b2.D],col.fill,col.stroke,'class="iso-top"'));
+        var ccx=(b2.A[0]+b2.C[0])/2, ccy=(b2.A[1]+b2.C[1])/2;
+        s.push('<rect x="'+(ccx-54)+'" y="'+(ccy-18)+'" width="108" height="36" fill="#FFFDF7" '+
+               'opacity=".9" stroke="'+col.stroke+'" stroke-width="0.8"/>');
+        s.push(tx(ccx,ccy-4,it.name,10.5,"#26261F",FONT_SERIF,700));
+        s.push(tx(ccx,ccy+13,it.reserved?"活动预留":"余 "+it.free+" 座",12,
+                  it.reserved?"#9B4A28":col.ink,FONT_MONO,700));
+        s.push('</g>');
+      });
+      for(var j2=Math.min(fitems.length,4);j2<4;j2++){
+        var rx2=16+(j2%2)*(rw+8), ry2=14+Math.floor(j2/2)*(rd+8);
+        var b3=boxOf(isoF,OX,oy,rx2,ry2,rw,rd,slab,10);
+        s.push(poly([b3.A,b3.B,b3.C,b3.D],"#F1EDE2","#CFC7B4",'stroke-dasharray="4 3"'));
+        s.push(tx((b3.A[0]+b3.C[0])/2,(b3.A[1]+b3.C[1])/2+4,
+                  svc[(j2+f)%svc.length],10,"#9A927E"));
+      }
+      /* 左侧楼层标签 */
+      var lx=206, ly=oy+8;
+      s.push('<rect x="'+lx+'" y="'+(ly-19)+'" width="146" height="38" fill="#FFFDF7" stroke="'+
+             (on?"#2F5D4C":"#CFC7B4")+'" stroke-width="'+(on?1.8:1)+'"/>');
+      s.push(txL(lx+10,ly-4,f+"F",13,"#26261F"));
+      s.push(txL(lx+50,ly-5,"余 "+fmt(ff)+" / "+fmt(fc),10.5,"#B1603A",FONT_MONO));
+      s.push(txL(lx+10,ly+12,fitems.length+" 间/区 · 有空位 "+
+                  fitems.filter(function(it){return !it.reserved&&it.free>0;}).length+" 间",10,"#6E6A5D"));
+      s.push(line([lx+146,ly],isoF(OX,oy,0,D,0),"#B9B09A",1,"4 3"));
+      /* 右侧本层汇总卡 */
+      var kx=712, ky=oy-8;
+      s.push('<rect x="'+kx+'" y="'+ky+'" width="220" height="64" fill="#FFFDF7" stroke="'+
+             (on?"#2F5D4C":"#D8D2C2")+'" stroke-width="1"/>');
+      s.push(txL(kx+11,ky+18,f+"F 本层",12,"#26261F"));
+      s.push(txL(kx+11,ky+37,"剩余座位  "+fmt(ff)+" / "+fmt(fc),11,"#6E6A5D",FONT_MONO));
+      s.push(txL(kx+11,ky+55,"房间 "+fitems.length+" 间 · 活动预留 "+fr+" 间",10.5,"#9A927E"));
+      s.push('</g>');
+    }
+    s.push(txL(28,H-12,mapBuilding+" · 等轴测立体示意（楼层已拉开，非实测比例与楼高）",10,"#8A8270"));
+    s.push('</svg>');
+    return s.join("");
+  }
+  function renderMapLegend(){
+    $("mapLegend").innerHTML=[
+      '<span><i style="background:#E7EFE2;border-color:#7BA68C"></i>空位充足 ≥60%</span>',
+      '<span><i style="background:#DCE7D5;border-color:#6E9C7F"></i>尚有空位 30–60%</span>',
+      '<span><i style="background:#F3E7C8;border-color:#C7A94A"></i>少量空位 10–30%</span>',
+      '<span><i style="background:#F4DED0;border-color:#B1603A"></i>近乎满员 &lt;10%</span>',
+      '<span><i style="background:#EFE3D8;border-color:#B1603A"></i>斜纹＝活动优先预留，不开放自习</span>',
+      '<span><i style="background:#F1EDE2;border-color:#CFC7B4"></i>虚线＝楼梯 / 服务空间</span>',
+      '<span><i style="background:#CFC4AB;border-color:#8A8270"></i>立体块顶面＝楼层 / 房间，侧面深浅＝光影；楼层上下拉开即为分层视图</span>'
+    ].join("");
+  }
+  /* 右侧实时信息：随时段轮播、场景切换、活动排期实时刷新 */
+  function liveBlock(stats){
+    var snap=stats.snap, wait=0, free=0;
+    snap.rooms.forEach(function(r){if(r.reserved) wait+=r.count;});
+    stats.items.forEach(function(it){if(!it.reserved) free+=it.free;});
+    var sceneName=(scene==="holiday"?"节假日（活动日）":
+                   (scene==="teaching"?"教学日":"自定义导入数据"));
+    var src=DATA.meta.demo?"演示数据":"实测数据";
+    var state=playing?"自动轮播中 · 每 1.5 秒刷新":"已暂停 · 手动查看";
+    var viewName=(mapView==="campus"?"校园总览":
+                  (mapView==="building"?mapBuilding+" 立体分层":mapBuilding+" "+mapFloor+"F"));
+    var cells=[
+      ["图书馆在馆",fmt(snap.libTotal)+" 人",false],
+      ["教学区在室",fmt(snap.roomTotal)+" 人",false],
+      ["自习可用余座",fmt(free)+" 座",false],
+      ["空闲教室",snap.states.free+" 间",false],
+      ["活动优先锁定",snap.reservedCount+" 间",false],
+      ["待清退自习者",fmt(wait)+" 人",true]
+    ];
+    var h='<div class="rt-head"><span class="rt-live"><i></i>实时信息</span>'+
+          '<span class="rt-time">'+slotLabel(slot)+'</span></div>'+
+          '<div class="rt-meta">'+src+' · '+DATA.meta.date+
+          (DATA.meta.weekday?" "+DATA.meta.weekday:"")+' · '+sceneName+'<br>'+state+
+          '</div><div class="rt-grid">';
+    cells.forEach(function(c){
+      h+='<div class="rt-cell'+(c[2]?" warn":"")+'"><span>'+c[0]+'</span><b>'+c[1]+'</b></div>';
+    });
+    h+='</div><div class="rt-div">当前视图 · '+viewName+'</div>';
+    return h;
+  }
+  function renderMapPanel(stats){
+    var live=liveBlock(stats), h="";
+    if(mapView==="campus"){
+      var free=0,cap=0;
+      stats.items.forEach(function(it){free+=it.free;cap+=it.capacity;});
+      var top=stats.items.filter(function(it){return !it.reserved&&it.free>0;})
+        .sort(function(a,b){return b.free-a.free;}).slice(0,3);
+      h='<h3>立体校园总览</h3><p class="hint">等轴测 3D 楼群：教学楼是成排窗格的方楼，图书馆是带柱廊与台阶的大楼，一眼可分。楼体按剩余座位着色、顶面写剩余座位。点任意一栋进入立体分层视图。</p>'+
+        '<div class="panel-item"><span>全校剩余座位</span><b>'+fmt(free)+' / '+fmt(cap)+'</b></div>'+
+        '<div class="panel-item"><span>当前时段</span><b>'+slotLabel(slot)+'</b></div>'+
+        '<div class="panel-item"><span>活动优先锁定</span><b>'+stats.snap.reservedCount+' 间</b></div>'+
+        '<h3 style="margin-top:12px">空位最多的地方</h3>';
+      top.forEach(function(it,k){
+        h+='<div class="panel-item"><span>'+(k+1)+'. '+it.name+'（'+it.building+' '+it.floor+'F）</span><b>余 '+it.free+' 座</b></div>';
+      });
+      if(!top.length) h+='<p class="hint">当前没有可用空位。</p>';
+    }else{
+      var bs=buildingSummary(stats,mapBuilding);
+      var sel=mapSelected?stats.items.filter(function(it){return it.id===mapSelected;})[0]:null;
+      if(sel){
+        h='<h3>'+sel.name+'</h3><p class="hint">'+sel.building+' · '+sel.floor+'F · '+sel.kind+'</p>'+
+          '<div class="panel-item"><span>座位容量</span><b>'+sel.capacity+'</b></div>'+
+          '<div class="panel-item"><span>当前在用</span><b>'+sel.count+' 人</b></div>'+
+          '<div class="panel-item"><span>剩余座位</span><b>'+(sel.reserved?"0（不开放）":sel.free)+'</b></div>'+
+          '<div class="panel-item"><span>占用率</span><b>'+pct(sel.count/(sel.capacity||1))+'</b></div>'+
+          '<div class="panel-item"><span>状态</span><b>'+(sel.reserved?"活动优先":(sel.state?sel.state.label:"—"))+'</b></div>';
+        if(sel.event) h+='<div class="panel-item"><span>活动安排</span><b>'+sel.event.name+'</b></div>';
+        h+=sel.reserved
+          ? '<p class="hint" style="margin-top:10px">已按活动优先原则锁定，预留时段不开放自习，在室人员需清退。</p>'
+          : (sel.free>0?'<p class="hint" style="margin-top:10px">可作为自习去处，剩余 '+sel.free+' 座。</p>'
+                       :'<p class="hint" style="margin-top:10px">当前无空位。</p>');
+      }else{
+        var is3d=(mapView==="building");
+        h='<h3>'+mapBuilding+(is3d?' · 立体分层':' · '+mapFloor+'F 俯视平面')+'</h3>'+
+          '<p class="hint">'+(is3d
+            ? '楼层已上下拉开，点任一层聚焦、点房间块看剩余座位；也可切到「俯视平面」看精确读数。斜纹＝活动优先预留。'
+            : '俯视平面详图：点击房间查看容量、在用人数与剩余座位。斜纹房间是活动优先预留，不计入可用空位。')+'</p>'+
+          '<div class="panel-item"><span>全楼剩余座位</span><b>'+fmt(bs.free)+' / '+fmt(bs.cap)+'</b></div>'+
+          '<div class="panel-item"><span>楼层 / 房间数</span><b>'+bs.floors.length+' 层 · '+bs.items.length+' 间</b></div>'+
+          '<h3 style="margin-top:12px">'+(is3d?'各层剩余座位':'本层空间')+'</h3>';
+        if(is3d){
+          bs.floors.forEach(function(f){
+            var its=bs.items.filter(function(it){return it.floor===f;});
+            var f1=0,c1=0;
+            its.forEach(function(it){f1+=it.free;c1+=it.capacity;});
+            h+='<div class="panel-item"><span>'+(f===mapFloor?'▸ ':'')+f+'F（'+its.length+' 间）</span>'+
+               '<b>余 '+fmt(f1)+' / '+fmt(c1)+'</b></div>';
+          });
+        }else{
+          var fitems=bs.items.filter(function(it){return it.floor===mapFloor;});
+          var ff=0,fc=0;
+          fitems.forEach(function(it){ff+=it.free;fc+=it.capacity;});
+          h+='<div class="panel-item"><span>本层剩余座位</span><b>'+fmt(ff)+' / '+fmt(fc)+'</b></div>'+
+             '<div class="panel-item"><span>其中活动预留</span><b>'+
+             fitems.filter(function(it){return it.reserved;}).length+'</b></div>';
+          fitems.forEach(function(it){
+            h+='<div class="panel-item"><span>'+it.name+'</span><b>'+
+               (it.reserved?"活动预留":"余 "+it.free+" 座")+'</b></div>';
+          });
+        }
+      }
+    }
+    $("mapPanel").innerHTML=live+h;
+  }
+  function renderMap(){
+    var stats=V.spaceStats(DATA,slot,EVENTS), names=[];
+    stats.items.forEach(function(it){if(names.indexOf(it.building)<0)names.push(it.building);});
+    if(mapView!=="campus"&&names.indexOf(mapBuilding)<0){mapView="campus";mapSelected=null;}
+    var builds=campusBuildings(stats);
+    var back=$("mapBackBtn"), mode=$("mapModeBtn");
+    back.style.display=(mapView==="campus"?"none":"inline-block");
+    mode.style.display=(mapView==="campus"?"none":"inline-block");
+    back.textContent=(mapView==="floor"?"← 返回整栋楼":"← 返回校园总览");
+    mode.textContent=(mapView==="building"?"切换俯视平面":"切换立体分层");
+    if(mapView==="campus"){
+      $("mapCrumb").textContent="校园总览 · 点击楼体进入立体分层";
+      $("floorTabs").innerHTML="";
+      var af=0,ac=0,au=0;
+      stats.items.forEach(function(it){af+=it.free;ac+=it.capacity;if(!it.reserved&&it.free>0)au++;});
+      $("mapStat").innerHTML="全校剩余 <b>"+fmt(af)+"</b> / "+fmt(ac)+" 座 · 有空位 "+au+" 间";
+      $("mapSvg").innerHTML=renderCampus3D(stats,builds);
+    }else{
+      var bs=buildingSummary(stats,mapBuilding);
+      if(bs.floors.indexOf(mapFloor)<0) mapFloor=bs.floors[0]||1;
+      $("mapCrumb").textContent=mapBuilding+(mapView==="building"?" · 立体分层":" · "+mapFloor+"F 俯视平面");
+      $("floorTabs").innerHTML=bs.floors.map(function(f){
+        return '<button class="map-tab'+(f===mapFloor?" on":"")+'" data-f="'+f+'">'+f+'F</button>';
+      }).join("");
+      var scope=(mapView==="building")?bs.items:bs.items.filter(function(it){return it.floor===mapFloor;});
+      var sf=0,sc=0,su=0;
+      scope.forEach(function(it){sf+=it.free;sc+=it.capacity;if(!it.reserved&&it.free>0)su++;});
+      $("mapStat").innerHTML=(mapView==="building"?"全楼":"本层")+"剩余 <b>"+fmt(sf)+
+        "</b> / "+fmt(sc)+" 座 · 有空位 "+su+" 间";
+      $("mapSvg").innerHTML=(mapView==="building")
+        ? renderBuilding3D(stats,bs) : renderFloor(stats,scope);
+    }
+    renderMapPanel(stats); renderMapLegend();
+  }
+
+  /* ---------- 交互 ---------- */
+  function manual(){ if(playing) togglePlay(); }
+  function togglePlay(){
+    playing=!playing;
+    var b=$("playBtn");
+    b.textContent=playing?"暂停轮播":"自动轮播";
+    b.className=playing?"btn on":"btn";
+    clearInterval(timer);
+    if(playing) timer=setInterval(function(){slot=(slot+1)%DATA.slots.length;renderAll();},1500);
+  }
+  $("slotRange").addEventListener("input",function(e){manual();slot=Number(e.target.value);renderAll();});
+  $("buildingSel").addEventListener("change",function(e){manual();building=e.target.value;renderAll();});
+  $("playBtn").addEventListener("click",togglePlay);
+  $("printBtn").addEventListener("click",function(){window.print();});
+  $("sceneSel").addEventListener("change",function(e){manual();switchScene(e.target.value);});
+  $("editEventBtn").addEventListener("click",function(){
+    var ed=$("eventEditor"), show=(ed.style.display==="none");
+    ed.style.display=show?"block":"none";
+    if(show){$("eventText").value=eventsText;manual();}
+  });
+  $("applyEventBtn").addEventListener("click",function(){applyEventsText($("eventText").value);});
+  $("resetEventBtn").addEventListener("click",function(){
+    var def=V.formatEvents(V.EVENTS_DEMO,DATA.slots);
+    $("eventText").value=def; applyEventsText(def);
+  });
+  $("copyNoticeBtn").addEventListener("click",function(){
+    var txt=buildNoticeText(), box=$("noticeText");
+    box.style.display="block"; box.value=txt;
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(
+        function(){notice("疏导通知已复制，可直接粘贴到群公告");},
+        function(){notice("已生成通知，请从下方文本框复制");});
+    }else{ notice("已生成通知，请从下方文本框复制"); }
+    manual();
+  });
+
+  $("exportBtn").addEventListener("click",function(){
+    var csv="\uFEFF"+V.toCSV(DATA);
+    var blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="校园空间数据_"+(DATA.meta.date||"data")+".csv";
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+    notice("已导出 CSV，填入实测人数后可再导入");
+  });
+  $("importBtn").addEventListener("click",function(){$("fileInput").click();});
+  $("fileInput").addEventListener("change",function(e){
+    var f=e.target.files&&e.target.files[0]; if(!f)return;
+    f.arrayBuffer().then(function(buf){
+      var txt;
+      try{ txt=new TextDecoder("utf-8").decode(buf); }catch(err){ txt=""; }
+      if(!txt||txt.indexOf("\uFFFD")>=0){
+        try{ txt=new TextDecoder("gbk").decode(buf); }catch(err2){}
+      }
+      return txt.replace(/^\uFEFF/,"");
+    }).then(function(txt){
+      var d=V.fromCSV(txt);
+      DATA=d; slot=Math.min(slot,DATA.slots.length-1);
+      scene="custom"; store("campus_scene","custom");
+      try{EVENTS=V.parseEvents(eventsText,DATA.slots);}catch(err3){}
+      building="全部"; initMeta(); renderAll();
+      notice("导入成功："+DATA.rooms.length+" 间教室 / "+DATA.zones.length+" 个阅览区 / "+DATA.slots.length+" 个时段");
+    }).catch(function(err){ notice("导入失败："+err.message,true); });
+    e.target.value="";
+  });
+  $("mapSvg").addEventListener("click",function(e){
+    var r=findAttr(e.target,"data-room"), b=findAttr(e.target,"data-b"), f=findAttr(e.target,"data-f");
+    if(r){
+      manual(); mapSelected=(mapSelected===r?null:r); renderMap();
+    }else if(b){
+      manual();
+      var bs=buildingSummary(V.spaceStats(DATA,slot,EVENTS),b);
+      mapView="building"; mapBuilding=b; mapFloor=bs.floors[0]||1; mapSelected=null;
+      renderMap(); notice("已进入 "+b+" 立体分层视图，共 "+bs.floors.length+" 层");
+    }else if(f){
+      manual(); mapFloor=Number(f); mapSelected=null; renderMap();
+    }
+  });
+  $("floorTabs").addEventListener("click",function(e){
+    var f=findAttr(e.target,"data-f");
+    if(f){manual();mapFloor=Number(f);mapSelected=null;renderMap();}
+  });
+  $("mapModeBtn").addEventListener("click",function(){
+    manual(); mapView=(mapView==="building"?"floor":"building");
+    mapSelected=null; renderMap();
+  });
+  $("mapBackBtn").addEventListener("click",function(){
+    manual();
+    if(mapView==="floor") mapView="building";
+    else {mapView="campus";mapSelected=null;}
+    renderMap();
+  });
+  $("dataTable").querySelectorAll("th[data-k]").forEach(function(th){
+    th.addEventListener("click",function(){
+      var k=th.getAttribute("data-k");
+      if(sortKey===k) sortDir=-sortDir; else {sortKey=k;sortDir=1;}
+      manual(); renderTable(V.snapshot(DATA,slot,EVENTS));
+    });
+  });
+
+  /* ---------- 启动 ---------- */
+  if(savedScene==="teaching"||savedScene==="custom"){ initMeta(); renderAll(); }
+  else { switchScene("holiday",true); }
+  $("eventText").value=eventsText;
+  togglePlay();
+  window.addEventListener("beforeunload",function(){clearInterval(timer);});
+})();
+</script>
+</body>
+</html>
